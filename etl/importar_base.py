@@ -169,6 +169,7 @@ RENAME_MAP = {
     "CIDADE_DESTINO":           "MUNICIPIO_DESTINO",
     "UF_DESTINO":               "UF_DESTINO",
     "TRANSPORTADORA":           "TRANSPORTADORA",
+    "PREVISAO_ENTREGA":         "PREVISAO_ENTREGA",   # (01/12/2026) previsão de entrega lançada no ERP
     # Nomes antigos (compatibilidade retroativa)
     "Número da NF-e":           "NRO_NFE",
     "Dt. Emissão NF":           "DT_EMISSAO_NF",
@@ -219,14 +220,27 @@ QE_COLUNAS = {
     "CONS_ANALISE":      13,  # M  — Cons Analise  (sempre "Não" para linhas novas)
     "ANO_REF":           43,  # AQ — Ano Ref  (calendário escolar out-set)
     "DISTANCIA":         45,  # AS — Distância (km)  (fórmula copiada da linha anterior)
+    "PREV_ENVIO":        30,  # AD — Prev. Envio
+    "PREV_ENT_CLIENTE":  31,  # AE — Prev. Entrega Cliente  (data da coluna U - PREVISAO_ENTREGA - do Relatório de faturamento)
+    "PREV_ENT_TRANSP":   32,  # AF — Prev. Entrega Transportadora
+    "DU":                33,  # AG — DU (dias úteis de Prev. Envio até Prev. Entrega Transportadora)
 }
+# (01/12/2026) NFs NOVAS: prazos a partir da previsão de entrega do ERP (Relatório de faturamento, coluna U).
+#   AD = Data Coleta + 1 dia útil | AE = data do relatório (em branco + vermelho se não vier) |
+#   AF = AE - 2 dias úteis | AG = dias úteis de AD até AF. Linhas já lançadas NÃO são alteradas.
+FERIADOS = "'Cadastro de Clientes'!$AE$2:$AE$137"
+FORMULA_PREV_ENVIO = '=IF(A{r}="","",WORKDAY.INTL(A{r},1,1,' + FERIADOS + '))'
+FORMULA_PREV_TRANSP = '=IF(AE{r}="","",WORKDAY.INTL(AE{r},-2,1,' + FERIADOS + '))'
+FORMULA_DU = '=IF(AF{r}="","",NETWORKDAYS.INTL(AD{r},AF{r},1,' + FERIADOS + ')-1)'
+# (02/12/2026) Consignação IAB -> Verbum: entrega em Uberlândia; AE = Data Coleta + 3 dias úteis (sempre),
+# assim AF (AE - 2 du) = Prev. Envio e DU = 0
+FORMULA_PREV_CLIENTE_CONSIG = '=IF(A{r}="","",WORKDAY.INTL(A{r},3,1,' + FERIADOS + '))'
+COR_PREENCHER = "FFC7CE"   # vermelho claro (destaque: operador precisa preencher a Prev. Entrega Cliente)
 
 # Colunas com fórmulas que devem ser copiadas da linha anterior (adaptando o nº de linha)
 # Distância (45) é tratada separadamente; aqui ficam as demais.
 QE_COLUNAS_FORMULA_COPIAR = [
-    30,   # AD — Prev. Envio
-    31,   # AE — Prev. Entrega Cliente
-    32,   # AF — Prev. Entrega Transportadora
+    # AD, AE, AF e AG (prazos) são gravados pela regra nova da previsão do ERP (01/12/2026)
     37,   # AK — Entrega No Prazo
     38,   # AL — Entrega em Atraso
     39,   # AM — Total Entregas
@@ -300,7 +314,7 @@ def _parse_data(val):
         except Exception:
             return None
     if isinstance(val, str):
-        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
+        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S"):
             try:
                 return datetime.datetime.strptime(val.strip(), fmt).date()
             except ValueError:
@@ -440,6 +454,7 @@ def ler_arquivo_base() -> pd.DataFrame:
     df["PESO"]             = pd.to_numeric(df["PESO"],              errors="coerce")
     df["QTD_VOLUME"]       = pd.to_numeric(df["QTD_VOLUME"],        errors="coerce")
     df["CEP_DESTINO"]      = df["CEP_DESTINO"].apply(_fmt_cep)
+    df["PREVISAO_ENTREGA"] = df["PREVISAO_ENTREGA"].apply(_parse_data)
 
     # Normalizar UF
     df["UF_DESTINO"] = df["UF_DESTINO"].str.strip().str.upper()
@@ -537,6 +552,21 @@ def fazer_backup():
 # Lançamento das NFs novas no Quadro de Envios
 # ---------------------------------------------------------------------------
 
+def _regra_destaque_prev(ws, linha_ini: int):
+    """Formatação condicional: AE vazia (com NF na linha) fica vermelha. Criada uma única vez."""
+    from openpyxl.formatting.rule import FormulaRule
+    from openpyxl.styles import PatternFill
+    for cf in ws.conditional_formatting:
+        for regra in cf.rules:
+            if any("$AE" in str(f) and "$O" in str(f) for f in (regra.formula or [])):
+                return
+    ws.conditional_formatting.add(
+        f"AE{linha_ini}:AE{linha_ini + 20000}",
+        FormulaRule(formula=[f'AND($O{linha_ini}<>"",$AE{linha_ini}="")'],
+                    fill=PatternFill(start_color=COR_PREENCHER, end_color=COR_PREENCHER, fill_type="solid")))
+    log.info(f"Destaque vermelho da Prev. Entrega Cliente vazia criado a partir da linha {linha_ini}.")
+
+
 def lancar_nfs_novas(df_base: pd.DataFrame, nfs_existentes: set, historico: dict = None) -> int:
     # Agrupa por NF (pega a primeira linha — dados de cabeçalho da NF)
     df_nf = (
@@ -551,6 +581,13 @@ def lancar_nfs_novas(df_base: pd.DataFrame, nfs_existentes: set, historico: dict
         return 0
 
     log.info(f"NFs novas a lançar: {len(novas)}")
+
+    # previsão de entrega do ERP por empresa + NF (a 1ª linha da NF pode vir sem a data)
+    prev_erp = {}
+    if "PREVISAO_ENTREGA" in df_base.columns:
+        for _, r in df_base.dropna(subset=["PREVISAO_ENTREGA"]).iterrows():
+            prev_erp.setdefault((_empresa_por_cnpj(r.get("CNPJ_REMETENTE")), int(r["NRO_NFE"])), r["PREVISAO_ENTREGA"])
+    primeira_nova, sem_prev = None, 0
 
     wb = load_workbook(QUADRO_ENVIOS)
     ws = wb[QE_ABA] if QE_ABA in wb.sheetnames else wb.active
@@ -655,14 +692,39 @@ def lancar_nfs_novas(df_base: pd.DataFrame, nfs_existentes: set, historico: dict
         ws.cell(row=linha, column=QE_COLUNAS["TRANSPORTADORA"],      value=_str(nf["TRANSPORTADORA"]))
         ws.cell(row=linha, column=QE_COLUNAS["ANO_REF"],             value=_ano_ref(dt))
 
-        # 3. Gravar fórmulas adaptadas (Prev. Envio, Entregas, Distância)
+        # 3. Gravar fórmulas adaptadas (Entregas, Distância)
         for col in QE_COLUNAS_FORMULA_COPIAR + [QE_COLUNAS["DISTANCIA"]]:
             f = _adaptar_formula(col, linha)
             if f:
                 ws.cell(row=linha, column=col, value=f)
 
+        # 4. (01/12/2026) Prazos pela previsão do ERP: AD, AE, AF, AG
+        if primeira_nova is None:
+            primeira_nova = linha
+        ws.cell(row=linha, column=QE_COLUNAS["PREV_ENVIO"], value=FORMULA_PREV_ENVIO.format(r=linha))
+        prev = prev_erp.get((_empresa_por_cnpj(nf.get("CNPJ_REMETENTE")), int(nf["NRO_NFE"])))
+        consig_vb = (_empresa_por_cnpj(nf.get("CNPJ_REMETENTE")) == "IAB"
+                     and re.sub(r"\D", "", doc)[:8] == "57638518"
+                     and "CONSIG" in _str(nf["NATUREZA_OPERACAO"]).upper())
+        if consig_vb:
+            prev = FORMULA_PREV_CLIENTE_CONSIG.format(r=linha)
+        c_ae = ws.cell(row=linha, column=QE_COLUNAS["PREV_ENT_CLIENTE"], value=prev)
+        c_ae.number_format = ws.cell(row=linha, column=QE_COLUNAS["PREV_ENVIO"]).number_format or "DD/MM/YY"
+        if prev is None:
+            sem_prev += 1
+        ws.cell(row=linha, column=QE_COLUNAS["PREV_ENT_TRANSP"], value=FORMULA_PREV_TRANSP.format(r=linha))
+        ws.cell(row=linha, column=QE_COLUNAS["DU"], value=FORMULA_DU.format(r=linha))
+
         # Usar esta linha como nova referência de estilo/fórmula para a próxima inserção
         _linha_ref = linha
+
+    # destaque vermelho (formatação condicional) na Prev. Entrega Cliente vazia das NFs lançadas pela regra nova:
+    # some sozinho quando o operador digita a data. Uma regra só, criada na 1ª vez, a partir da 1ª linha nova.
+    if primeira_nova is not None:
+        _regra_destaque_prev(ws, primeira_nova)
+    if sem_prev:
+        log.warning(f"{sem_prev} NF(s) sem previsão de entrega no relatório (coluna U): "
+                    f"preencha a coluna AE 'Prev. Entrega Cliente' (destacada em vermelho).")
 
     wb.save(QUADRO_ENVIOS)
     wb.close()

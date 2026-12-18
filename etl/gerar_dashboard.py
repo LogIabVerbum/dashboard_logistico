@@ -427,6 +427,14 @@ def gerar():
         if _c in df.columns:
             df[_c] = df[_c].where(df[_c].isna(),
                                   df[_c].astype(str).str.strip().str.replace(r"\s+", " ", regex=True).str.upper())
+    # (16/12/2026) Notas de "DEFINIÇÃO DE PREÇO" (Editora e Cursos Serena, Gênesis Educação, Alere...) foram emitidas só
+    # para comprovação de preço: não são venda, não movimentam estoque e não entram em nenhum indicador do dash.
+    # As linhas continuam no Quadro de Envios (não alteramos lançamentos); só ficam fora daqui.
+    if "natureza_operacao" in df.columns:
+        _dp = df["natureza_operacao"].fillna("").astype(str).str.contains("DEFINI", regex=False)
+        if _dp.any():
+            print(f"      Notas de definição de preço fora dos indicadores: {int(_dp.sum())} linha(s)")
+            df = df[~_dp].copy()
     # Exceção (04/11/2026): clientes que recebem por SIMPLES REMESSA mas é VENDA (outra empresa paga por recibo,
     # não há nota de venda). Ex.: Pilar/AL. Mesma lista da Análise de Estoque e da Estimativa.
     SIMPLES_REMESSA_E_VENDA = {("PILAR", "AL")}

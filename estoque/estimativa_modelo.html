@@ -260,6 +260,7 @@ tfoot td{font-weight:600;background:#f9f9fb;border-top:1px solid var(--line);pad
       <a data-view="propostas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>Propostas do Comercial</span></a>
       <a data-view="vendas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Resumo de vendas</span></a>
       <a data-view="faturamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 5-6"/><circle cx="18" cy="8" r="1"/></svg><span>Estimativa de faturamento</span></a>
+      <a data-view="alteracoes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><path d="M3.05 11a9 9 0 1 1 .5 4"/><path d="M3 4v5h5"/></svg><span>Alterações nas propostas</span></a>
       <div class="grp">Configuração</div>
       <a data-view="regras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Regras e parâmetros</span></a>
     </nav>
@@ -482,7 +483,7 @@ function sheetSemEstoque(){
 // (23/11/2026) notas tiradas do resumo de vendas por exceção (lista NOTAS_IGNORAR_VENDAS do gerar_estimativa.py)
 function exclVendas(){ const E=(D.vendas||{}).excl||[]; if(!E.length) return [];
   const g={}; E.forEach(e=>{ (g[e.motivo]=g[e.motivo]||[]).push(e); });
-  return Object.entries(g).map(([m,es])=>`Exceção — fora do relatório: NF ${es.map(e=>e.nf).join(', ')} (${brl(es.reduce((a,e)=>a+e.v,0))}): ${m}.`); }
+  return Object.entries(g).map(([m,es])=>`Exceção — fora do relatório: ${es.length>12?fn(es.length)+' notas':'NF '+es.map(e=>e.nf).join(', ')} (${brl(es.reduce((a,e)=>a+e.v,0))}): ${m}.`); }
 function sheetJaSairam(){
   const VD=D.vendas||{clientes:[],notas:[]}, ini=tsBR(CORTE);
   const ag=VD.clientes.map(c=>({c,v:0,e:0,b:0,o:0,d:0,n:0}));
@@ -744,12 +745,12 @@ const XL_EXTRA = {'Estoque x Demanda':()=>[...sheetInsumos(),sheetSemEstoque(),s
 const verTxt = x => x.ver==='nova' ? 'Versão mais nova' : x.ver==='antiga' ? 'Versão antiga' : '';
 
 /* ---------- navegação ---------- */
-const VIEWS = {geral:['Análise','Visão geral'], producao:['Análise','Necessidade de produção'], verbum:['Análise','Produção Verbum — previsão de demanda da Verbum'], conferencia:['Análise','Falta x Análise de Estoque'], matriz:['Análise','Item x Clientes — saldo, saídas, falta e sobra'], propostas:['Análise','Propostas do Comercial'], vendas:['Análise','Resumo de vendas por cliente'], faturamento:['Análise','Estimativa de faturamento — propostas e projeções'], regras:['Configuração','Regras e parâmetros']};
+const VIEWS = {geral:['Análise','Visão geral'], producao:['Análise','Necessidade de produção'], verbum:['Análise','Produção Verbum — previsão de demanda da Verbum'], conferencia:['Análise','Falta x Análise de Estoque'], matriz:['Análise','Item x Clientes — saldo, saídas, falta e sobra'], propostas:['Análise','Propostas do Comercial'], vendas:['Análise','Resumo de vendas — faturado real por cliente'], faturamento:['Análise','Estimativa de faturamento — propostas e projeções'], alteracoes:['Análise','Alterações nas propostas — o que mudou no CRM a cada atualização'], regras:['Configuração','Regras e parâmetros']};
 function go(v){ S.view=v; document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
   $('#crumb').textContent=VIEWS[v][0]; $('#pageTitle').textContent=VIEWS[v][1]; render(); window.scrollTo(0,0); }
 document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>go(a.dataset.view)));
 $('#printBtn').addEventListener('click',()=>window.print());
-function render(){ ({geral:vGeral, producao:vProducao, verbum:vVerbum, conferencia:vConferencia, matriz:vMatriz, propostas:vPropostas, vendas:vVendas, faturamento:vFaturamento, regras:vRegras})[S.view](); }
+function render(){ ({geral:vGeral, producao:vProducao, verbum:vVerbum, conferencia:vConferencia, matriz:vMatriz, propostas:vPropostas, vendas:vVendas, faturamento:vFaturamento, alteracoes:vAlteracoes, regras:vRegras})[S.view](); }
 
 /* ---------- barra de cenário (comum) ---------- */
 function opts(arr,sel,todos){ return `<option value="">${todos}</option>`+arr.map(v=>`<option ${v===sel?'selected':''} value="${esc(v)}">${esc(v)}</option>`).join(''); }
@@ -952,7 +953,7 @@ function blocosMatriz(){
   const cl={}, cel={};
   D.linhas.forEach(([pi,ii],n)=>{ const L=lin[n]; if(!L.ok) return; const p=D.props[pi]; const k=p.uf+'|'+p.cli;
     const pc=p.pj?'Projeção':p.t;
-    if(!cl[k]) cl[k]={k,cli:p.cli,uf:p.uf,t:p.t,cls:pc,st:p.st,dts:p.dts,vb:p.tipo==='Consignação',pj:!!p.pj};
+    if(!cl[k]) cl[k]={k,cli:p.cli,uf:p.uf,t:p.t,cls:pc,st:p.st,dts:p.dts,vb:p.tipo==='Consignação',pj:!!p.pj,fora:p.fora||''};
     if(ORD_T[p.t]<ORD_T[cl[k].t]) cl[k].t=p.t;
     if(ORD_C[pc]<ORD_C[cl[k].cls]){ cl[k].cls=pc; cl[k].pj=!!p.pj; }
     const c=(cel[ii]=cel[ii]||{}), z=(c[k]=c[k]||{p:0,s:0,r:0,c:0}); z.p+=L.q; z.s+=L.s; z.r+=L.rem; z.c+=L.rem*fator(p.t); });
@@ -1095,10 +1096,10 @@ function vMatriz(){
     <div class="spacer"></div><span class="sub">${fn(rows.length)} linhas · ${fn(blocos.filter(b=>b.g).length)} grupos de versões · ${fn(cols.length)} clientes</span>
     <button class="btn sm no-print" id="mzCsv" type="button">Exportar Excel</button>
   </div>
-  <div class="legend" style="padding:12px 20px 0;margin:0"><span><b>Fundo = temperatura do cliente</b> (mais escuro = mais chance de fechar):</span>${CLS.map(t=>`<span><i style="background:#${TSH[t].h}"></i>${t}</span>`).join('')}<span><b>Número:</b> <b style="color:#157950">verde</b> saldo atende · <b style="color:#b36b00">laranja</b> atende em parte · <b style="color:#c0392b">vermelho</b> sem saldo · <b style="color:#2b56a8">✓ azul</b> tudo já enviado</span><span><i style="background:#f3ecfa;border:1px dashed #8e5bc6"></i><b style="color:#6b3fa0">◇ Projeção</b>: proposta sem itens, pelo que enviamos no ciclo passado</span><span><i style="background:#EAF1FB;box-shadow:inset 3px 0 0 #3685FE"></i>Mesmo sombreamento = versões do mesmo item</span><span>Saldo atual = saldo em ${esc(CORTE)} + gráficas − saiu p/ propostas ± outras.</span></div>
+  <div class="legend" style="padding:12px 20px 0;margin:0"><span><b>Fundo = temperatura do cliente</b> (mais escuro = mais chance de fechar):</span>${CLS.map(t=>`<span><i style="background:#${TSH[t].h}"></i>${t}</span>`).join('')}<span><b>Número:</b> <b style="color:#157950">verde</b> saldo atende · <b style="color:#b36b00">laranja</b> atende em parte · <b style="color:#c0392b">vermelho</b> sem saldo · <b style="color:#2b56a8">✓ azul</b> tudo já enviado</span><span><i style="background:#f3ecfa;border:1px dashed #8e5bc6"></i><b style="color:#6b3fa0">◇ Projeção</b>: proposta sem itens, pelo que enviamos no ciclo passado (ou pelos itens da planilha Propostas fora do CRM, ex.: Santos)</span><span><i style="background:#EAF1FB;box-shadow:inset 3px 0 0 #3685FE"></i>Mesmo sombreamento = versões do mesmo item</span><span>Saldo atual = saldo em ${esc(CORTE)} + gráficas − saiu p/ propostas ± outras.</span></div>
   <div class="tbl-scroll" style="max-height:72vh;margin-top:8px">${rows.length?`<table class="mz"><thead><tr><th class="stk1">Cód.</th><th class="stk2">Item</th>
     ${CS.map(c=>`<th class="num sal${c.gf?' gf':''}" title="${esc(c.tip)}">${esc(c.h)}</th>`).join('')}
-    ${cols.map(c=>`<th class="cl${c.pj?' pjcol':''}" style="background:#${TSH[c.cls].h};color:#${TSH[c.cls].ht}" title="${esc(nomeCli(c))} · ${c.vb?'consignação enviada (conta como fechada)':c.pj?`PROJEÇÃO: proposta sem itens, quantidades do que enviamos no ciclo passado · ${c.t}`:c.t}"><i style="background:${TCOR[c.t]}"></i> ${c.pj?'◇ ':''}${esc(nomeCli(c))}</th>`).join('')}
+    ${cols.map(c=>`<th class="cl${c.pj?' pjcol':''}" style="background:#${TSH[c.cls].h};color:#${TSH[c.cls].ht}" title="${esc(nomeCli(c))} · ${c.vb?'consignação enviada (conta como fechada)':c.pj?(c.fora?`PROJEÇÃO: proposta sem itens no Gerador, itens da proposta fora do CRM (${c.fora}) · ${c.t}`:`PROJEÇÃO: proposta sem itens, quantidades do que enviamos no ciclo passado · ${c.t}`):c.t}"><i style="background:${TCOR[c.t]}"></i> ${c.pj?'◇ ':''}${esc(nomeCli(c))}</th>`).join('')}
     <th class="num r1">Demanda total (100%)</th><th class="num r2">Saldo (com versões)</th><th class="num r4">Falta (imprimir)</th><th class="num r5">Sobra</th></tr></thead>
     <tbody>${(()=>{ let pn=null; const ncol=CS.length+cols.length+4; const nb={}; blocos.forEach(b=>nb[b.pn]=(nb[b.pn]||0)+1);
       return rows.map(r=>{ let t=''; if(M.ord==='programa'&&r.pri&&r.b.pn!==pn){ pn=r.b.pn; const ff=blocos.filter(b=>b.pn===pn).reduce((a,b)=>a+b.falta,0);
@@ -1200,11 +1201,12 @@ function linhasVendas(){
   return {r,ini};
 }
 /* ---------- (16/11/2026) Estimativa de faturamento: propostas (valor do CRM) + projeções (faturado no ciclo passado) ---------- */
+const FAT_TOL=0.9;   // (04/12/2026) já faturado = venda + bonificação no ciclo ≥ 90% do valor da proposta
 function fatCalc(){
   const P=D.props, VD=D.vendas||{clientes:[],notas:[]}, corte=tsBR(CORTE), ini=corte-365*86400;
   const pok=P.map(p=>p.u && p.tipo!=='Consignação' && !/Bonifica/i.test(p.tipo) && (S.proj||!p.pj) && (!S.vend||p.vend===S.vend) && (!S.uf||p.uf===S.uf) && (S.temps[p.t]!==false||p.t==='Fria'));   // Frias: sempre no quadro à parte
-  const ant={}, ja={}, nAnt={};
-  for(const [ci,ts,col,val,nf,cn] of (VD.notas||[])){ if(col!=='v') continue; const pi=(VD.clientes[ci]||{}).pi; if(pi==null||pi<0) continue;
+  const ant={}, ja={}, nAnt={}, jvb={};
+  for(const [ci,ts,col,val,nf,cn] of (VD.notas||[])){ if(col==='b'){ const pb=(VD.clientes[ci]||{}).pi; if(pb!=null&&pb>=0&&(ts>=corte||cn)) jvb[pb]=(jvb[pb]||0)+val; } if(col!=='v') continue; const pi=(VD.clientes[ci]||{}).pi; if(pi==null||pi<0) continue;
     if(ts>=corte||cn) ja[pi]=(ja[pi]||0)+val; else if(ts>=ini){ ant[pi]=(ant[pi]||0)+val; nAnt[pi]=(nAnt[pi]||0)+1; } }
   // a venda já faturada é do cliente: junta as propostas do mesmo cliente (venda + aditivo) para não contar duas vezes
   const ck=p=>p.uf+'|'+p.cli, jaCli={}; P.forEach((p,i)=>{ if(ja[i]) jaCli[ck(p)]=(jaCli[ck(p)]||0)+ja[i]; });
@@ -1212,6 +1214,10 @@ function fatCalc(){
     // regra: o CRM prevalece — projeção (faturado no ciclo passado) só quando a proposta não tem valor no CRM
     const crm=+p.v||0, usaCrm=!p.pj||crm>0, est=usaCrm?crm:(ant[i]||0);
     return {p,i,est,crm,ant:ant[i]||0,nAnt:nAnt[i]||0,orig:p.pj?'Projeção':'Proposta',fonte:usaCrm?'CRM':'Ciclo passado'}; });
+  // (04/12/2026) venda + bonificação já emitidas no ciclo, por cliente, para saber se a proposta já foi faturada (valor igual ou aproximado)
+  const vbCli={}; P.forEach((p,i)=>{ const x=(ja[i]||0)+(jvb[i]||0); if(x) vbCli[ck(p)]=(vbCli[ck(p)]||0)+x; });
+  const estCli={}; rows.forEach(r=>{ const k=ck(r.p); estCli[k]=(estCli[k]||0)+r.est; });
+  rows.forEach(r=>{ const k=ck(r.p); r.vbCli=vbCli[k]||0; r.estCli=estCli[k]||0; r.jaFat=r.estCli>0&&r.vbCli>=FAT_TOL*r.estCli; });
   const vistos=new Set(); rows.sort((a,b)=>b.est-a.est).forEach(r=>{ const k=ck(r.p); r.ja=vistos.has(k)?0:(jaCli[k]||0); vistos.add(k); r.afat=Math.max(0,r.est-r.ja); });
   const semIt=P.filter(p=>!p.u&&/Sem itens/.test(p.m||'')&&p.tipo!=='Consignação'&&!/Bonifica/i.test(p.tipo)&&(!S.vend||p.vend===S.vend)&&(!S.uf||p.uf===S.uf)&&S.temps[p.t]!==false);
   const bon=P.filter(p=>p.u&&/Bonifica/i.test(p.tipo)&&S.temps[p.t]!==false);
@@ -1221,6 +1227,10 @@ function linhaFat(L){ return L.map(r=>`<tr class="click" data-prop="${r.i}"><td 
     <td>${r.orig==='Projeção'?`<span class="badge pj" title="Proposta sem itens: quantidades projetadas pelo ciclo passado · valor ${r.fonte==='CRM'?'do CRM':'= faturado no ciclo passado'}">◇ Projeção${r.fonte==='CRM'?' · valor CRM':''}</span>`:'<span class="badge g">Proposta</span>'}</td><td style="font-size:12px">${esc(r.p.vend||'')}</td>
     <td class="num">${r.crm?brl(r.crm):'<span class="muted">–</span>'}</td><td class="num" title="${fn(r.nAnt)} notas de venda de ${new Date((tsBR(CORTE)-365*86400)*1000).toLocaleDateString('pt-BR')} a ${esc(CORTE)}">${r.ant?brl(r.ant):'<span class="muted">–</span>'}</td>
     <td class="num" style="font-weight:600">${r.est?brl(r.est):'<span class="muted">R$ 0</span>'}</td><td class="num">${r.ja?brl(r.ja):'<span class="muted">–</span>'}</td><td class="num">${r.afat?brl(r.afat):'<span class="muted">–</span>'}</td></tr>`).join(''); }
+function blocosFat(G){ const sm=(a,k)=>a.reduce((s,x)=>s+(x[k]||0),0), C={'Já faturado':'#1F9D68',Fechada:'#2C6E8F',Quente:'#C64A35',Morna:'#D3881F',Frias:'#3461BB'};
+  return G.map(o=>`<tr class="grp"><td colspan="12" style="background:#F4F6FA;font-weight:700;color:${C[o.g]};border-top:2px solid ${C[o.g]}">${esc(o.g)} <span class="muted" style="font-weight:400;font-size:12px">· ${fn(o.L.length)} propostas${o.sub?' · '+esc(o.sub):''}</span></td></tr>`
+    +linhaFat(o.L)
+    +`<tr class="subt" style="${o.fria?'opacity:.8':''}"><td colspan="7" style="font-weight:700;background:#FAFBFD">Subtotal ${esc(o.g)}${o.fria?' (fora do total)':''}</td><td class="num" style="font-weight:700;background:#FAFBFD">${brl(sm(o.L,'crm'))}</td><td class="num" style="font-weight:700;background:#FAFBFD">${brl(sm(o.L,'ant'))}</td><td class="num" style="font-weight:700;background:#FAFBFD">${brl(sm(o.L,'est'))}</td><td class="num" style="font-weight:700;background:#FAFBFD">${brl(sm(o.L,'ja'))}</td><td class="num" style="font-weight:700;background:#FAFBFD">${brl(sm(o.L,'afat'))}</td></tr>`).join(''); }
 function vFaturamento(){
   // (16/11/2026) propostas FRIAS ficam num quadro à parte (grande chance de não virar venda) e fora do total principal
   const fc=fatCalc(), semIt=fc.semIt, bon=fc.bon, sm=(a,k)=>a.reduce((s,x)=>s+(typeof k==='function'?k(x):x[k]),0);
@@ -1230,6 +1240,12 @@ function vFaturamento(){
   const porT=CL.map(t=>{ const a=prop.filter(r=>r.p.t===t), b=proj.filter(r=>r.p.t===t), x=a.concat(b);
     return {t,na:a.length,va:sm(a,'est'),nb:b.length,vb:sm(b,'est'),tot:sm(x,'est'),ja:sm(x,'ja'),af:sm(x,'afat'),on:S.temps[t]!==false}; });
   const projSemHist=proj.filter(r=>!r.est);
+  // (04/12/2026) Por cliente em grupos: já faturado no topo (Fechada ou com nota no ciclo), depois Quente, Morna e Frias, cada um com subtotal
+  const jaFat=r=>r.jaFat;
+  const grupos=[{g:'Já faturado',sub:'nota de venda/bonificação no ciclo no valor da proposta ou aproximado (≥ '+fp(FAT_TOL)+')',L:rows.filter(jaFat)},
+    {g:'Fechada',sub:'ainda sem nota no valor da proposta',L:rows.filter(r=>!jaFat(r)&&r.p.t==='Fechada')},
+    {g:'Quente',L:rows.filter(r=>!jaFat(r)&&r.p.t==='Quente')},{g:'Morna',L:rows.filter(r=>!jaFat(r)&&r.p.t==='Morna')},
+    {g:'Frias',sub:'fora do total',fria:1,L:frias}].filter(o=>o.L.length);
   $('#content').innerHTML=cenarioBar()+`
   <div class="kpis">
     <div class="kpi"><div class="lbl">Faturamento estimado</div><div class="val">${brlK(tot)}</div><div class="meta">${fn(rows.length)} propostas Fechada/Quente/Morna · sem as Frias</div></div>
@@ -1241,17 +1257,15 @@ function vFaturamento(){
   <div class="tbl-scroll" style="max-height:none"><table><thead><tr><th>Temperatura</th><th class="num">Propostas</th><th class="num">Valor das propostas (CRM)</th><th class="num">◇ Projeções</th><th class="num">Valor das projeções</th><th class="num">Total estimado</th><th class="num">Já faturado no ciclo</th><th class="num">A faturar</th></tr></thead><tbody>
   ${porT.map(o=>`<tr style="${o.on?'':'opacity:.45'}"><td>${tb(o.t)}${o.on?'':' <span class="muted" style="font-size:11px">fora do cálculo</span>'}</td><td class="num">${fn(o.na)}</td><td class="num">${brl(o.va)}</td><td class="num">${fn(o.nb)}</td><td class="num">${brl(o.vb)}</td><td class="num" style="font-weight:600">${brl(o.tot)}</td><td class="num">${brl(o.ja)}</td><td class="num">${brl(o.af)}</td></tr>`).join('')}
   </tbody><tfoot><tr><td>Total</td><td class="num">${fn(prop.length)}</td><td class="num">${brl(sm(prop,'est'))}</td><td class="num">${fn(proj.length)}</td><td class="num">${brl(sm(proj,'est'))}</td><td class="num">${brl(tot)}</td><td class="num">${brl(ja)}</td><td class="num">${brl(sm(rows,'afat'))}</td></tr></tfoot></table></div></div>
-  <div class="card" style="margin-top:16px"><div class="hd"><h3>Por cliente</h3><span class="sub">${fn(rows.length)} propostas · maior valor primeiro</span><div class="spacer"></div><button class="btn sm no-print" id="fatXls" type="button">Exportar Excel</button></div>
+  <div class="card" style="margin-top:16px"><div class="hd"><h3>Por cliente</h3><span class="sub">já faturado no topo, depois Fechada, Quente, Morna e Frias · maior valor primeiro em cada grupo</span><div class="spacer"></div><button class="btn sm no-print" id="fatXls" type="button">Exportar Excel</button></div>
   <div class="tbl-scroll" style="max-height:62vh"><table><thead><tr><th>Cliente</th><th>UF</th><th>Proposta</th><th>Tipo</th><th>Temperatura</th><th>Origem</th><th>Vendedor</th><th class="num">Valor no CRM</th><th class="num">Faturado no ciclo passado</th><th class="num">Valor estimado</th><th class="num">Já faturado no ciclo</th><th class="num">A faturar</th></tr></thead><tbody>
-  ${linhaFat(rows)}
-  </tbody></table></div></div>
-  <div class="card" style="margin-top:16px;border:1px solid #BFDCCB"><div class="hd"><h3>❄ Propostas Frias — à parte, fora do total</h3><span class="sub">${fn(frias.length)} propostas · ${brl(sm(frias,'est'))} · grande chance de não virar venda</span></div>
-  ${frias.length?`<div class="tbl-scroll" style="max-height:none"><table><thead><tr><th>Cliente</th><th>UF</th><th>Proposta</th><th>Tipo</th><th>Temperatura</th><th>Origem</th><th>Vendedor</th><th class="num">Valor no CRM</th><th class="num">Faturado no ciclo passado</th><th class="num">Valor estimado</th><th class="num">Já faturado no ciclo</th><th class="num">A faturar</th></tr></thead><tbody>${linhaFat(frias)}</tbody>
-  <tfoot><tr><td colspan="7">Total Frias</td><td class="num">${brl(sm(frias,'crm'))}</td><td class="num">${brl(sm(frias,'ant'))}</td><td class="num">${brl(sm(frias,'est'))}</td><td class="num">${brl(sm(frias,'ja'))}</td><td class="num">${brl(sm(frias,'afat'))}</td></tr></tfoot></table></div>
-  <div class="help" style="margin:0 20px 16px"><div>Com as Frias, o total seria <b>${brl(tot+sm(frias,'est'))}</b>. Elas aparecem aqui sempre, mesmo com "Fria" desligada na barra de cálculo, e nunca somam no faturamento estimado acima.</div></div>`:'<div class="empty-st">Nenhuma proposta Fria neste filtro.</div>'}</div>
+  ${blocosFat(grupos)}
+  </tbody>
+  <tfoot><tr><td colspan="7">Total sem Frias (${fn(rows.length)} propostas)</td><td class="num">${brl(sm(rows,'crm'))}</td><td class="num">${brl(sm(rows,'ant'))}</td><td class="num">${brl(tot)}</td><td class="num">${brl(ja)}</td><td class="num">${brl(sm(rows,'afat'))}</td></tr></tfoot></table></div>
+  ${frias.length?`<div class="help" style="margin:0 20px 16px"><div>As <b>Frias</b> aparecem no fim da tabela, mas <b>não somam</b> no total (grande chance de não virar venda). Com elas, o total seria <b>${brl(tot+sm(frias,'est'))}</b>.</div></div>`:''}</div>
   ${projSemHist.length?`<div class="help warn" style="margin-top:14px"><div><b>${fn(projSemHist.length)} projeção(ões) sem valor no CRM e sem venda faturada no ciclo passado</b> (o envio foi só bonificação/remessa, ou a nota não está no Relatório de faturamento): ${projSemHist.slice(0,10).map(r=>esc(r.p.cli+'/'+r.p.uf)).join(' · ')}. Entram com R$ 0.</div></div>`:''}
   ${semIt.length?`<div class="help" style="margin-top:12px"><div><b>Fora da estimativa:</b> ${fn(semIt.length)} propostas sem itens e sem envio no ciclo passado (sem base para projetar) — ${brlK(sm(semIt,p=>+p.v||0))} no CRM. ${bon.length?`Propostas de bonificação (${fn(bon.length)}) não são faturamento e ficam fora.`:''}</div></div>`:''}
-  <div class="help" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h0"/></svg><div><b>Como é calculado:</b> <b>Proposta</b> (com itens no Gerador) = <b>valor 26/27 do CRM</b>. <b>◇ Projeção</b> (proposta sem itens): <b>o CRM prevalece</b> — se a proposta tem valor no CRM, vale esse valor; se está sem valor, entra a <b>venda faturada para o cliente no ciclo passado</b> (12 meses antes do corte de ${esc(CORTE)}, Relatório de faturamento: venda e entrega futura faturada, menos devoluções), a mesma base usada para projetar as quantidades. Bonificação, simples remessa e consignação à Verbum não entram (não são faturamento). <b>Já faturado no ciclo</b> = notas de venda do cliente desde ${esc(CORTE)}; <b>a faturar</b> = estimado − já faturado (venda + aditivo do mesmo cliente contam juntos). Segue a barra de cálculo: temperaturas, projeção, vendedor e UF. <b>Propostas Frias</b> ficam num quadro à parte e <b>não somam</b> no faturamento estimado (grande chance de não virar venda).</div></div>`;
+  <div class="help" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h0"/></svg><div><b>Como é calculado:</b> <b>Proposta</b> (com itens no Gerador) = <b>valor 26/27 do CRM</b>. <b>◇ Projeção</b> (proposta sem itens): <b>o CRM prevalece</b> — se a proposta tem valor no CRM, vale esse valor; se está sem valor, entra a <b>venda faturada para o cliente no ciclo passado</b> (12 meses antes do corte de ${esc(CORTE)}, Relatório de faturamento: venda e entrega futura faturada, menos devoluções), a mesma base usada para projetar as quantidades. Bonificação, simples remessa e consignação à Verbum não entram (não são faturamento). <b>Já faturado no ciclo</b> = notas de venda do cliente desde ${esc(CORTE)}; <b>a faturar</b> = estimado − já faturado (venda + aditivo do mesmo cliente contam juntos). Segue a barra de cálculo: temperaturas, projeção, vendedor e UF. <b>Por cliente</b> em grupos: <b>Já faturado</b> = cliente com notas de venda + bonificação no ciclo (desde ${esc(CORTE)}) que somam ≥ ${fp(FAT_TOL)} do valor estimado das suas propostas; depois Fechada (ainda sem nota), Quente, Morna e Frias, cada grupo com subtotal. <b>Propostas Frias</b> ficam no fim da tabela e <b>não somam</b> no faturamento estimado (grande chance de não virar venda).</div></div>`;
   bindCenario();
   document.querySelectorAll('[data-prop]').forEach(e=>e.onclick=()=>modalProp(+e.dataset.prop));
   $('#fatXls').onclick=()=>{
@@ -1259,7 +1273,8 @@ function vFaturamento(){
       {h:'Valor no CRM',w:16,f:'money'},{h:'Faturado no ciclo passado',w:16,f:'money'},{h:'Valor estimado',w:16,f:'money'},{h:'Já faturado no ciclo',w:16,f:'money'},{h:'A faturar',w:16,f:'money'}];
     const TC={Fechada:'1F9D68',Quente:'C64A35',Morna:'D3881F',Fria:'3461BB'};
     XL.baixar('Estimativa de faturamento',[{nome:'Faturamento',titulo:'Estimativa de faturamento — propostas (CRM) e projeções',contexto:contextoXL(''),cols,congelaCol:1,
-      linhas:rows.map(r=>({v:[r.p.cli,r.p.uf,r.p.id,r.p.tipo,r.p.t,r.orig,r.fonte,r.p.vend||'',r.crm||null,r.ant||null,r.est||0,r.ja||null,r.afat||null],st:[null,null,null,null,{b:1,c:TC[r.p.t]},r.orig==='Projeção'?{i:1,c:'6B3FA0',bg:'F3ECFA'}:null,null,null,null,null,{b:1}]})),
+      linhas:grupos.filter(o=>!o.fria).flatMap(o=>o.L.map(r=>({v:[r.p.cli,r.p.uf,r.p.id,r.p.tipo,r.p.t,r.orig,r.fonte,r.p.vend||'',r.crm||null,r.ant||null,r.est||0,r.ja||null,r.afat||null],st:[null,null,null,null,{b:1,c:TC[r.p.t]},r.orig==='Projeção'?{i:1,c:'6B3FA0',bg:'F3ECFA'}:null,null,null,null,null,{b:1}]}))
+        .concat([{v:['Subtotal '+o.g+' ('+fn(o.L.length)+')','','','','','','','',sm(o.L,'crm'),sm(o.L,'ant'),sm(o.L,'est'),sm(o.L,'ja'),sm(o.L,'afat')],st:[{b:1,bg:'EEF1F6'},{bg:'EEF1F6'},{bg:'EEF1F6'},{bg:'EEF1F6'},{bg:'EEF1F6'},{bg:'EEF1F6'},{bg:'EEF1F6'},{bg:'EEF1F6'},{b:1,bg:'EEF1F6'},{b:1,bg:'EEF1F6'},{b:1,bg:'EEF1F6'},{b:1,bg:'EEF1F6'},{b:1,bg:'EEF1F6'}]}])),
       total:['Total sem Frias ('+fn(rows.length)+' propostas)','','','','','','','',sm(rows,'crm'),sm(rows,'ant'),tot,ja,sm(rows,'afat')],
       legenda:[[null,'O CRM prevalece: proposta com itens = valor 26/27 do CRM. Projeção (proposta sem itens) = valor do CRM, se houver; sem valor no CRM = venda faturada para o cliente nos 12 meses antes do corte (Relatório de faturamento; venda e entrega futura faturada, menos devoluções).'],
         [null,'Já faturado no ciclo = notas de venda do cliente desde o corte; a faturar = estimado − já faturado. Bonificação, simples remessa e consignação à Verbum não entram.']]},
@@ -1270,6 +1285,106 @@ function vFaturamento(){
       {nome:'Frias (à parte)',titulo:'Propostas Frias — à parte, fora do faturamento estimado',contexto:contextoXL('grande chance de não virar venda'),cols,congelaCol:1,
        linhas:frias.map(r=>({v:[r.p.cli,r.p.uf,r.p.id,r.p.tipo,r.p.t,r.orig,r.fonte,r.p.vend||'',r.crm||null,r.ant||null,r.est||0,r.ja||null,r.afat||null],st:[null,null,null,null,{b:1,c:TC[r.p.t]}]})),
        total:['Total Frias ('+fn(frias.length)+')','','','','','','','',sm(frias,'crm'),sm(frias,'ant'),sm(frias,'est'),sm(frias,'ja'),sm(frias,'afat')]}]);
+  };
+}
+/* ---------- (07/12/2026) Alterações nas propostas: foto das propostas a cada atualização, comparada com a anterior ---------- */
+const ALT = D.alteracoes||{comps:[],verif:'',base:''};
+const ALT_CAMPO = {t:'Temperatura',stx:'Status',tipo:'Tipo',v:'Valor',al:'Alunos',vend:'Vendedor',u:'Situação no cálculo'};
+const ALT_K = {nova:['Nova','g'],removida:['Proposta atualizada','b'],alterada:['Alterada','b']};
+// (08/12/2026) proposta que sumiu dos arquivos do CRM: se o cliente continua com outra proposta, foi só a versão antiga que foi apagada/juntada
+const altSub = m => m.k!=='removida'?[]:D.props.filter(p=>p.cli===m.cli&&p.uf===m.uf&&p.id!==m.id).map(p=>p.id);
+// (08/12/2026) data da última atualização da proposta atual do cliente (a mais recente, se tiver mais de uma)
+const altSubDt = m => { const ps=D.props.filter(p=>p.cli===m.cli&&p.uf===m.uf&&p.id!==m.id).sort((a,b)=>(b.dts||0)-(a.dts||0)); return ps.length?(ps[0].dt||'').slice(0,10):''; };
+const altRemTxt = m => altSub(m).length?`Proposta atualizada em ${altSubDt(m)}`:'Proposta apagada no CRM — cliente sem outra proposta';
+S.alt = {comp:'todas', tipo:'todos', busca:'', abertos:{}};
+const dtBR = s => { const m=String(s||'').match(/(\d\d)\/(\d\d)\/(\d{4})(?: (\d\d):(\d\d))?/); return m?+new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)):0; };
+function altLinhas(){
+  const A=S.alt, q=A.busca.trim().toLowerCase();
+  const comps=ALT.comps.map((c,ci)=>({...c,ci})).filter(c=>A.comp==='todas'||String(c.ci)===A.comp);
+  let L=[]; comps.forEach(c=>c.mud.forEach((m,mi)=>L.push({...m,de:c.de,ate:c.ate,key:c.ci+'_'+mi})));
+  const temC=(m,f)=>m.c.some(x=>x[0]===f);
+  const F={todos:()=>true, nova:m=>m.k==='nova', removida:m=>m.k==='removida', valor:m=>temC(m,'v'), temp:m=>temC(m,'t'), status:m=>temC(m,'stx'),
+    itens:m=>m.it.length>0, vend:m=>temC(m,'vend'), calc:m=>temC(m,'u')};
+  L=L.filter(m=>F[A.tipo](m) && (!S.vend||m.vend===S.vend) && (!S.uf||m.uf===S.uf) && (!q||(m.cli+' '+m.uf+' '+m.id+' '+m.vend).toLowerCase().includes(q)));
+  L.sort((a,b)=>dtBR(b.ate)-dtBR(a.ate)||dtBR(b.dt)-dtBR(a.dt)||a.cli.localeCompare(b.cli,'pt-BR'));
+  return {L,comps};
+}
+const altDif = m => m.k==='removida'&&altSub(m).length?0:(m.vb??0)-(m.va??0);   // versão antiga apagada não conta como queda: o valor está na proposta atual
+function altVal(f,v){ return f==='v'?brl(v):f==='al'?fn(v):f==='t'?tb(v||'—'):esc(v===''||v==null?'—':v); }
+function altResumo(m){
+  if(m.k==='nova') return `<span class="badge g">Nova</span> <span class="muted" style="font-size:12px">entrou no CRM/dash · ${fn(m.it.length)} itens</span>`;
+  if(m.k==='removida') return altSub(m).length?`<span class="badge b">Proposta atualizada</span> <span style="font-size:12px">em <b>${esc(altSubDt(m))}</b></span>`:`<span class="badge r">Apagada</span> <span class="muted" style="font-size:12px">cliente sem outra proposta no CRM</span>`;
+  const c=m.c.map(([f,a,b])=>`<div style="font-size:12px;margin:2px 0"><b>${ALT_CAMPO[f]||f}:</b> ${altVal(f,a)} <span class="muted">→</span> ${altVal(f,b)}</div>`).join('');
+  return c+(m.it.length?`<div style="font-size:12px;margin:2px 0"><b>Itens:</b> ${altItRes(m)}</div>`:'');
+}
+function altItRes(m){ const inc=m.it.filter(x=>!x[2]).length, ret=m.it.filter(x=>!x[3]).length, mud=m.it.length-inc-ret;
+  return [inc?`${fn(inc)} incluído(s)`:'',ret?`${fn(ret)} retirado(s)`:'',mud?`${fn(mud)} com quantidade alterada`:''].filter(Boolean).join(' · '); }
+function altDet(m){
+  const it=m.it, sa=it.reduce((s,x)=>s+x[2],0), sb=it.reduce((s,x)=>s+x[3],0);
+  return `<tr class="altdet"><td colspan="9" style="background:#FAFBFD;padding:10px 18px 16px">
+    ${it.length?`<table style="width:auto;min-width:640px"><thead><tr><th>Cód.</th><th>Item</th><th>Mudança</th><th class="num">Qtd antes</th><th class="num">Qtd depois</th><th class="num">Diferença</th></tr></thead><tbody>
+    ${it.map(([c,d,a,b])=>`<tr><td class="cod">${esc(c)}</td><td class="itn">${esc(d)}</td><td>${!a?'<span class="badge g">Incluído</span>':!b?'<span class="badge r">Retirado</span>':'<span class="badge a">Qtd alterada</span>'}</td>
+      <td class="num">${a?fn(a):'<span class="muted">–</span>'}</td><td class="num">${b?fn(b):'<span class="muted">–</span>'}</td><td class="num" style="font-weight:600;color:${b-a<0?'var(--red)':'var(--green)'}">${b-a>0?'+':''}${fn(b-a)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="3">Total de unidades nos itens alterados</td><td class="num">${fn(sa)}</td><td class="num">${fn(sb)}</td><td class="num">${sb-sa>0?'+':''}${fn(sb-sa)}</td></tr></tfoot></table>`
+    :'<div class="muted" style="font-size:12.5px">Nenhum item mudou nesta proposta (só os dados acima).</div>'}</td></tr>`;
+}
+function vAlteracoes(){
+  const A=S.alt;
+  if(!ALT.comps.length){ $('#content').innerHTML=`<div class="card"><div class="hd"><h3>Alterações nas propostas</h3></div><div class="help" style="margin:0 20px 20px"><div>${ALT.erro?'<b>O histórico não foi atualizado:</b> '+esc(ALT.erro)+'. ':''}Ainda não há comparação. A cada <b>ATUALIZAR DASHBOARD</b> o script guarda uma foto das propostas e compara com a anterior${ALT.base?` (foto atual: ${esc(ALT.base)})`:''}.</div></div></div>`; return; }
+  const {L,comps}=altLinhas(), sm=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+  const alt=L.filter(m=>m.k==='alterada'), sobe=L.filter(m=>m.c.some(x=>x[0]==='v')&&altDif(m)>0), desce=L.filter(m=>m.c.some(x=>x[0]==='v')&&altDif(m)<0);
+  const nIt=sm(L,m=>m.it.length), per=comps.length?`${comps[0].de} → ${comps[comps.length-1].ate}`:'';
+  const opt=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${esc(t)}</option>`;
+  $('#content').innerHTML=`
+  <div class="card" style="padding:14px 18px"><div class="chips" style="gap:12px">
+    <span style="font-size:12.5px;color:var(--muted)">Comparação</span>
+    <select id="altComp" class="sel">${opt('todas','Todas as atualizações ('+ALT.comps.length+')',A.comp)}${ALT.comps.map((c,i)=>opt(String(i),c.de+' → '+c.ate+' · '+c.mud.length+' propostas',A.comp)).join('')}</select>
+    <span style="font-size:12.5px;color:var(--muted)">Tipo</span>
+    <select id="altTipo" class="sel">${[['todos','Todas as mudanças'],['valor','Valor'],['temp','Temperatura'],['status','Status'],['itens','Itens'],['vend','Vendedor'],['calc','Entrou/saiu do cálculo'],['nova','Propostas novas'],['removida','Propostas atualizadas (versão nova)']].map(([v,t])=>opt(v,t,A.tipo)).join('')}</select>
+    <select id="altVend" class="sel">${opt('','Todos os vendedores',S.vend)}${[...new Set(D.props.map(p=>p.vend).filter(Boolean))].sort().map(v=>opt(v,v,S.vend)).join('')}</select>
+    <select id="altUf" class="sel">${opt('','Todas as UFs',S.uf)}${[...new Set(D.props.map(p=>p.uf).filter(Boolean))].sort().map(v=>opt(v,v,S.uf)).join('')}</select>
+    <input id="altBusca" class="sel" style="min-width:200px" placeholder="Buscar cliente, proposta…" value="${esc(A.busca)}">
+  </div></div>
+  <div class="kpis" style="margin-top:16px">
+    <div class="kpi"><div class="lbl">Propostas com mudança</div><div class="val">${fn(L.length)}</div><div class="meta">${esc(per)} · ${fn(L.filter(m=>m.k==='nova').length)} novas · ${fn(L.filter(m=>m.k==='removida').length)} atualizadas com versão nova</div></div>
+    <div class="kpi"><div class="lbl">Valor que subiu</div><div class="val" style="color:var(--green)">+${brlK(sm(sobe,altDif))}</div><div class="meta">${fn(sobe.length)} propostas com valor maior</div></div>
+    <div class="kpi"><div class="lbl">Valor que caiu</div><div class="val" style="color:var(--red)">−${brlK(-sm(desce,altDif))}</div><div class="meta">${fn(desce.length)} propostas com valor menor</div></div>
+    <div class="kpi"><div class="lbl">Itens alterados</div><div class="val">${fn(nIt)}</div><div class="meta">${fn(L.filter(m=>m.it.length).length)} propostas · ${fn(alt.filter(m=>m.c.some(x=>x[0]==='t')).length)} mudaram de temperatura</div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><div class="hd"><h3>Propostas alteradas</h3><span class="sub">clique na linha para ver os itens · mais recentes primeiro</span><div class="spacer"></div><button class="btn sm no-print" id="altXls" type="button">Exportar Excel</button></div>
+  ${L.length?`<div class="tbl-scroll" style="max-height:70vh"><table><thead><tr><th>Atualização</th><th>Salva no CRM</th><th>Cliente</th><th>UF</th><th>Proposta</th><th>Vendedor</th><th>O que mudou</th><th class="num">Valor antes → depois</th><th class="num">Diferença</th></tr></thead><tbody>
+  ${L.map(m=>{ const d=altDif(m), ab=A.abertos[m.key];
+    return `<tr class="click" data-alt="${m.key}" style="vertical-align:top"><td style="font-size:12px;white-space:nowrap">${esc(m.ate.slice(0,10))}</td><td style="font-size:12px;white-space:nowrap">${esc(m.dt||'–')}</td>
+      <td class="itn">${ab?'▾':'▸'} ${esc(m.cli)}</td><td>${esc(m.uf)}</td><td class="cod">${esc(m.id)}</td><td style="font-size:12px">${esc(m.vend)}</td><td>${altResumo(m)}</td>
+      <td class="num" style="font-size:12px;white-space:nowrap">${m.va!=null?brl(m.va):'–'}<br>→ ${m.vb!=null?brl(m.vb):'–'}</td>
+      <td class="num" style="font-weight:600;color:${d<0?'var(--red)':d>0?'var(--green)':'inherit'}">${d?(d>0?'+':'')+brl(d):'<span class="muted">–</span>'}</td></tr>`+(ab?altDet(m):''); }).join('')}
+  </tbody></table></div>`:'<div class="empty-st">Nenhuma alteração com esses filtros.</div>'}</div>
+  <div class="help" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h0"/></svg><div><b>Como é calculado:</b> a cada <b>ATUALIZAR DASHBOARD</b> o script guarda uma foto das propostas do CRM que o dash leu (pasta <b>estoque\\historico_propostas</b>) e compara com a foto da atualização anterior. Só entra aqui quem mudou. <b>Atualização</b> = data da atualização do dash em que a mudança apareceu; <b>Salva no CRM</b> = quando o vendedor salvou a proposta. <b>O que mudou</b>: temperatura, status, tipo, valor, alunos, vendedor e se a proposta entra ou sai do cálculo (ex.: substituída por outra mais nova, marcada para não contar). <b>Itens</b>: comparação item a item (código) das quantidades que entram na demanda — <b>incluído</b> (não estava antes), <b>retirado</b> (saiu da proposta) ou <b>quantidade alterada</b>. <b>Valor que subiu / caiu</b> = soma das diferenças de valor das propostas cujo valor mudou. <b>Nova</b> = proposta que apareceu no CRM; <b>Proposta atualizada</b> = o vendedor refez a proposta: a versão antiga saiu do CRM e o cliente continua com a versão nova (a data é a última atualização dela); por isso o valor dela não entra em "Valor que caiu" — o valor que vale está na proposta atual. A primeira comparação (${esc(ALT.comps[0].de)} → ${esc(ALT.comps[0].ate)}) usa a última foto disponível antes do início do histórico. Última verificação: ${esc(ALT.verif)}.</div></div>`;
+  $('#altComp').onchange=e=>{A.comp=e.target.value; vAlteracoes();};
+  $('#altTipo').onchange=e=>{A.tipo=e.target.value; vAlteracoes();};
+  $('#altVend').onchange=e=>{S.vend=e.target.value; vAlteracoes();};
+  $('#altUf').onchange=e=>{S.uf=e.target.value; vAlteracoes();};
+  $('#altBusca').oninput=e=>{A.busca=e.target.value; clearTimeout(A._t); A._t=setTimeout(()=>{ vAlteracoes(); const b=$('#altBusca'); b.focus(); b.setSelectionRange(b.value.length,b.value.length); },250);};
+  document.querySelectorAll('[data-alt]').forEach(e=>e.onclick=()=>{ A.abertos[e.dataset.alt]=!A.abertos[e.dataset.alt]; vAlteracoes(); });
+  $('#altXls').onclick=()=>{
+    const txt=m=>m.k==='nova'?'Nova':m.k==='removida'?altRemTxt(m):m.c.map(([f,a,b])=>`${ALT_CAMPO[f]||f}: ${f==='v'?brl(a):a===''||a==null?'—':a} → ${f==='v'?brl(b):b===''||b==null?'—':b}`).concat(m.it.length?['Itens: '+altItRes(m)]:[]).join(' | ');
+    const ctx=[`Gerado em ${D.gerado} · comparação ${per}`+(A.tipo!=='todos'?' · filtro: '+$('#altTipo').selectedOptions[0].text:'')+(S.vend?' · vendedor '+S.vend:'')+(S.uf?' · UF '+S.uf:'')];
+    XL.baixar('Alteracoes nas propostas',[
+      {nome:'Alterações',titulo:'Alterações nas propostas do CRM',contexto:ctx,congelaCol:3,
+       cols:[{h:'Atualização',w:17,f:'text'},{h:'Salva no CRM',w:17,f:'text'},{h:'Cliente',w:28,f:'text'},{h:'UF',w:6,f:'text',centro:1},{h:'Proposta',w:11,f:'text'},{h:'Vendedor',w:14,f:'text'},{h:'Temperatura',w:12,f:'text'},{h:'O que mudou',w:70,f:'text',quebra:1},{h:'Valor antes',w:16,f:'money'},{h:'Valor depois',w:16,f:'money'},{h:'Diferença',w:16,f:'money'}],
+       linhas:L.map(m=>({v:[m.ate,m.dt||'',m.cli,m.uf,m.id,m.vend,m.t,txt(m),m.va,m.vb,altDif(m)||null],st:[null,null,null,null,null,null,null,null,null,null,{b:1,c:altDif(m)<0?'B23C28':'1F7A4F'}]})),
+       total:['Total ('+fn(L.length)+' propostas)','','','','','','','',null,null,sm(L,m=>m.c.some(x=>x[0]==='v')?altDif(m):0)],
+       legenda:[[null,'Comparação entre a foto das propostas de uma atualização do dash e a da atualização anterior. Diferença = valor depois − valor antes.']]},
+      (()=>{ // (07/12/2026) consolidado por item: soma de todas as propostas filtradas (para ver se precisa produzir mais)
+        const G={}; L.forEach(m=>m.it.forEach(([c,d,a,b])=>{ const g=G[c]=G[c]||{c,d,a:0,b:0,n:0}; g.a+=a; g.b+=b; g.n++; }));
+        const sal={}; D.itens.forEach(it=>{ sal[it.c]=(sal[it.c]||0)+(+it.s||0); });
+        const R=Object.values(G).filter(g=>Math.abs(g.b-g.a)>1e-6).sort((x,y)=>(y.b-y.a)-(x.b-x.a));
+        return {nome:'Itens',titulo:'Alterações nas propostas — consolidado por item',contexto:ctx,congelaCol:2,
+         cols:[{h:'Cód.',w:8,f:'text'},{h:'Item',w:52,f:'text'},{h:'Qtd antes',w:12,f:'int'},{h:'Qtd depois',w:12,f:'int'},{h:'Diferença',w:12,f:'int'},{h:'Propostas que mudaram',w:13,f:'int'},{h:'Saldo atual',w:12,f:'int'}],
+         linhas:R.map(g=>({v:[String(g.c),g.d,g.a,g.b,g.b-g.a,g.n,sal[g.c]??null],st:[null,null,null,null,{b:1,c:g.b-g.a<0?'B23C28':'1F7A4F'}]})),
+         total:['','Total ('+fn(R.length)+' itens)',R.reduce((s,g)=>s+g.a,0),R.reduce((s,g)=>s+g.b,0),R.reduce((s,g)=>s+g.b-g.a,0),null,null],
+         legenda:[[null,'Soma, por item, das quantidades das propostas alteradas (as mesmas da aba Alterações e dos filtros da tela): antes = foto anterior, depois = foto nova. Diferença positiva = a demanda do item aumentou.'],
+           [null,'Itens que aumentaram aparecem primeiro. Saldo atual = estoque do dia no dash (IAB). Para saber se falta produzir, confira o item em Necessidade de produção.']]}; })()]);
   };
 }
 /* ---------- (19/11/2026) Produção Verbum: previsão de demanda da Verbum (planilha própria, não vem do CRM) ---------- */
@@ -1318,52 +1433,111 @@ function vVerbum(){
      linhas:res.map(o=>({v:[o.a,o.n,o.nec,o.sug,o.sug-o.nec,o.s||null]})), total:['Total',I.length,sm(I,'nec'),sm(I,'sug'),sm(I,'sug')-sm(I,'nec'),res.reduce((a,o)=>a+o.s,0)]}]);
 }
 function vVendas(){
-  const R=S.vd, {r}=linhasVendas(); const sm=k=>r.reduce((a,x)=>a+x[k],0);
-  const ufs=[...new Set(VD.clientes.map(c=>c.uf).filter(Boolean))].sort();
-  const COLS=[['cli','Cliente'],['cid','Município'],['uf','UF'],...VCOL.map(([k,t])=>[k,t,1]),['tot','Total',1],['notas','Notas',1],['ult','Última nota'],['prop','Proposta 26/27'],['cond','Condição de pagamento']];
+  // (16/12/2026) Resumo de vendas = só o FATURADO REAL: sem pessoas físicas, sem vendas do IAB para a Verbum,
+  // venda e bonificação em tabelas separadas, Municípios e Escolas em abas separadas, comparação com a proposta
+  const R=S.vd; R.aba=R.aba||'mun'; if(!R.sort16){ R.sort={k:'dt',d:1}; R.sort16=1; }   // (16/12/2026) padrão: data do faturamento, depois município
+  const ini=R.periodo==='corte'?tsBR(CORTE):0, corte=tsBR(CORTE);
+  const dig=s=>String(s||'').replace(/\D/g,''), ehPF=c=>dig(c.doc).length===11, ehVB=c=>dig(c.doc).startsWith('57638518')||/VERBUM EDUCA/i.test(c.n);
+  const nz=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const orgao=c=>/^Munic[ií]pio de /i.test(c.n)||/PREFEITURA|SECRETARIA|FUNDO MUNIC|^SMED?[A-ZÀ-Ú]|^SEMED?\b/i.test(c.n);
+  // proposta do cliente: a que o script ligou; para órgão municipal sem ligação, a proposta de Município da mesma cidade/UF
+  const propDe=c=>{ if(c.pi>=0&&D.props[c.pi]) return D.props[c.pi]; if(!orgao(c)) return null;
+    return D.props.find(p=>p.uf===c.uf&&p.cat==='Município'&&nz(p.cid||p.cli)===nz(c.cid))||null; };
+  const ehMun=c=>orgao(c)||(c.p&&c.p.cat==='Município');
+  // valor das propostas do cliente (venda + aditivo; sem bonificação, consignação, versões substituídas ou marcadas para não contar)
+  const propCli=p=>{ if(!p) return []; return D.props.filter(x=>x.cli===p.cli&&x.uf===p.uf&&x.tipo!=='Consignação'&&!/Bonifica/i.test(x.tipo)&&!/Substitu|não contar/i.test(x.m||'')); };
+  const ag={}, fora={pf:{v:0,b:0,n:new Set()},vb:{v:0,b:0,n:new Set()}};
+  VD.notas.forEach(([ci,ts,col,val,nf,cn,dv,emi])=>{ if(col!=='v'&&col!=='b') return; const c=VD.clientes[ci];
+    const z=ehPF(c)?fora.pf:ehVB(c)?fora.vb:null;
+    if(z){ if(ts>=ini||cn){ z[col]+=val; z.n.add(ci); } return; }
+    const a=ag[ci]=ag[ci]||{ci,...c,p:propDe(c),v:{bru:0,dev:0,nn:new Set(),dts:new Set(),ult:0,ns:[]},b:{bru:0,dev:0,nn:new Set(),dts:new Set(),ult:0,ns:[]},fatCiclo:0};
+    if(col==='v'&&(ts>=corte||cn)) a.fatCiclo+=val;
+    if(ts<ini&&!cn) return;
+    a[col].ns.push({ts,val,nf,dv:dv||val<0,emi:emi||''}); });
+  // (16/12/2026) TROCA de mercadoria: venda e devolução do mesmo cliente com o mesmo valor (diferença ≤ 1% ou R$ 10)
+  // não é venda nova — o par sai do relatório (a devolução pode vir em mais de uma nota, e vice-versa)
+  const trocas=[], tolT=v=>Math.max(10,Math.abs(v)*0.01);
+  const sub=(alvo,L)=>{ const n=Math.min(L.length,12); for(let m=1;m<(1<<n);m++){ let s=0; const pk=[]; for(let i=0;i<n;i++) if(m&(1<<i)){ s+=L[i].val; pk.push(L[i]); } if(Math.abs(alvo+s)<=tolT(alvo)) return pk; } return null; };
+  Object.values(ag).forEach(a=>{ const ns=a.v.ns, fora=new Set();
+    const pos=()=>ns.filter(x=>!x.dv&&x.val>0&&!fora.has(x)).sort((x,y)=>y.val-x.val), neg=()=>ns.filter(x=>x.dv&&!fora.has(x));
+    for(const x of pos()){ const pk=sub(x.val,neg()); if(pk){ fora.add(x); pk.forEach(y=>fora.add(y)); trocas.push({cli:a.n,uf:a.uf,v:x.val,nfs:[x.nf,...pk.map(y=>y.nf)]}); } }
+    for(const y of neg()){ const pk=sub(y.val,pos()); if(pk){ fora.add(y); pk.forEach(x=>fora.add(x)); trocas.push({cli:a.n,uf:a.uf,v:-y.val,nfs:[...pk.map(x=>x.nf),y.nf]}); } }
+    a.v.ns=ns.filter(x=>!fora.has(x)); });
+  Object.values(ag).forEach(a=>['v','b'].forEach(col=>{ const t=a[col]; t.org=t.org||{}; t.ns.forEach(({ts,val,nf,dv,emi})=>{ if(emi) t.org[emi]=(t.org[emi]||0)+val; if(dv) t.dev+=val; else t.bru+=val; t.nn.add(nf); t.dts.add(dBR(ts)); if(ts>t.ult) t.ult=ts; if(!t.pri||ts<t.pri) t.pri=ts; }); }));
+  const q=R.busca.trim().toLowerCase();
+  const todos=Object.values(ag).filter(a=>(a.v.nn.size||a.b.nn.size)&&(!S.uf||a.uf===S.uf)&&(!q||(a.n+' '+a.cid+' '+a.uf).toLowerCase().includes(q)));
+  todos.forEach(a=>{ a.pi=a.p?D.props.indexOf(a.p):-1; const ps=propCli(a.p); a.prop=ps.reduce((s,x)=>s+(+x.v||0),0); a.props=ps.map(x=>x.id);
+    a.falta=a.prop?Math.max(0,a.prop-a.fatCiclo):0; a.sit=!a.p?'sem':!a.prop?'semv':a.fatCiclo>=a.prop*0.999?(a.fatCiclo>a.prop*1.05?'acima':'ok'):a.fatCiclo>0?'parcial':'nada'; });
+  const nMun=todos.filter(ehMun).length, base=todos.filter(a=>R.aba==='mun'?ehMun(a):!ehMun(a));
+  const linhas=col=>{ const L=base.filter(a=>a[col].nn.size).map(a=>Object.assign(a,{[col+'liq']:a[col].bru+a[col].dev}));
+    const {k,d}=R.sort; const val=a=>k==='cli'?a.n:k==='cid'?a.cid:k==='uf'?a.uf:k==='dt'?a[col].pri:k==='ult'?a[col].ult:k==='liq'||k==='v'||k==='b'?a[col+'liq']:a[k]||0;
+    const cmp=(va,vb)=>typeof va==='string'?va.localeCompare(vb,'pt-BR'):(va-vb);
+    return L.sort((x,y)=>cmp(val(x),val(y))*d||cmp(x.cid,y.cid)||cmp(x.n,y.n)); };
+  const LV=linhas('v'), LB=linhas('b'), sm=(L,f)=>L.reduce((s,a)=>s+f(a),0);
+  const datas=t=>{ const ds=[...t.dts].sort((a,b)=>tsBR(a)-tsBR(b)); return ds.length<=4?ds.join(' · '):ds.slice(0,4).join(' · ')+` <span class="muted">(+${ds.length-4})</span>`; };
+  const SIT={ok:['Faturado','g'],acima:['Faturado acima da proposta','b'],parcial:['Falta faturar','a'],nada:['Nada faturado no ciclo','r'],sem:['Sem proposta','gr'],semv:['Proposta sem valor no CRM','gr']};
+  const th=(k,t,n)=>`<th class="${n?'num':''} ${R.sort.k===k?'sorted':''}" data-vk="${k}">${t}${R.sort.k===k?`<span class="ar">${R.sort.d>0?'▲':'▼'}</span>`:''}</th>`;
+  const cli=a=>`<td class="itn" style="min-width:220px" title="${esc((a.dest||[]).join(' · '))}">${esc(a.n)}${(a.dest||[]).length>1?` <span class="muted" style="font-size:11px">(${a.dest.length} órgãos)</span>`:''}</td><td>${esc(a.cid)}</td><td>${esc(a.uf)}</td>`;
+  const mo=v=>v?brl(v):'<span class="muted">–</span>';
+  // (16/12/2026) Escolas: empresa que emitiu as notas (IAB, Verbum ou Serena), pelo CNPJ do remetente no Relatório de faturamento
+  const ESC=R.aba==='esc', OC={IAB:'b',Verbum:'pj',Serena:'gr'};
+  const orgL=t=>Object.entries(t.org||{}).filter(([,v])=>Math.abs(v)>0.005).sort((x,y)=>y[1]-x[1]);
+  const orgTd=t=>{ if(!ESC) return ''; const o=orgL(t); return `<td style="white-space:nowrap;font-size:12px">${!o.length?'<span class="muted">–</span>':o.length===1?`<span class="badge ${OC[o[0][0]]||'gr'}">${esc(o[0][0])}</span>`:o.map(([k,v])=>`<div><span class="badge ${OC[k]||'gr'}">${esc(k)}</span> ${brl(v)}</div>`).join('')}</td>`; };
+  const orgTx=t=>{ const o=orgL(t); return o.length===1?o[0][0]:o.map(([k,v])=>k+' '+brl(v)).join(' · '); };
+  // (16/12/2026) nota de serviço (NFS-e lançada à mão): mostra prazo e vencimento do recebimento
+  const svcTxt=a=>(a.svc||[]).map(x=>`${x.nf} (${brl(x.v)}): recebimento ${x.prazo} dias após o faturamento — vence ${x.venc}`+(x.tom?` · tomador ${x.tom}`:''));
+  const cond=(a,sv)=>`<td style="font-size:12px;min-width:200px">${a.p&&a.p.cond?esc(a.p.cond):(sv&&a.svc?'':'<span class="muted">–</span>')}${sv?(a.svc||[]).map(x=>`<div style="margin-top:4px" title="${esc(x.tom?'Tomador: '+x.tom:'')}"><span class="badge b">${esc(x.nf)}</span> ${x.prazo} dias · vence <b>${esc(x.venc)}</b></div>`).join(''):''}</td>`;
+  const tabV=LV.length?`<table><thead><tr>${th('cli','Cliente')}${th('cid','Município')}${th('uf','UF')}${th('dt','Data do faturamento')}<th class="num">Notas</th><th class="num">Faturado</th><th class="num">Devoluções</th>${th('liq','Faturado líquido',1)}${th('prop','Proposta 26/27',1)}${th('falta','Falta faturar',1)}<th>Situação</th><th>Condição de pagamento</th>${ESC?'<th>Origem dos itens</th>':''}</tr></thead><tbody>
+    ${LV.map(a=>`<tr ${a.p?`class="click" data-prop="${a.pi}"`:''}>${cli(a)}<td style="font-size:12px;min-width:120px">${datas(a.v)}</td><td class="num">${fn(a.v.nn.size)}</td><td class="num" style="white-space:nowrap">${mo(a.v.bru)}</td><td class="num" style="white-space:nowrap;color:var(--red)">${a.v.dev?brl(a.v.dev):'<span class="muted">–</span>'}</td>
+      <td class="num" style="font-weight:600;white-space:nowrap">${brl(a.vliq)}</td><td class="num" style="white-space:nowrap" title="${esc(a.props.join(', '))}">${mo(a.prop)}</td><td class="num" style="white-space:nowrap;font-weight:600;color:${a.falta?'#9a6a09':'inherit'}">${mo(a.falta)}</td>
+      <td><span class="badge ${SIT[a.sit][1]}">${SIT[a.sit][0]}</span></td>${cond(a,1)}${orgTd(a.v)}</tr>`).join('')}
+    </tbody><tfoot style="white-space:nowrap"><tr><td colspan="4">Total (${fn(LV.length)} clientes)</td><td class="num">${fn(sm(LV,a=>a.v.nn.size))}</td><td class="num">${brl(sm(LV,a=>a.v.bru))}</td><td class="num">${brl(sm(LV,a=>a.v.dev))}</td><td class="num">${brl(sm(LV,a=>a.vliq))}</td><td class="num">${brl(sm(LV,a=>a.prop))}</td><td class="num">${brl(sm(LV,a=>a.falta))}</td><td colspan="${ESC?3:2}"></td></tr></tfoot></table>`
+    :`<div class="empty-st">Nenhuma nota de venda ${R.periodo==='corte'?`desde ${esc(CORTE)}`:'no período'} com esses filtros.</div>`;
+  const tabB=LB.length?`<table><thead><tr>${th('cli','Cliente')}${th('cid','Município')}${th('uf','UF')}${th('dt','Data do faturamento')}<th class="num">Notas</th><th class="num">Bonificado</th><th class="num">Retornos</th>${th('liq','Bonificado líquido',1)}<th>Condição de pagamento</th>${ESC?'<th>Origem dos itens</th>':''}</tr></thead><tbody>
+    ${LB.map(a=>`<tr ${a.p?`class="click" data-prop="${a.pi}"`:''}>${cli(a)}<td style="font-size:12px;min-width:120px">${datas(a.b)}</td><td class="num">${fn(a.b.nn.size)}</td><td class="num" style="white-space:nowrap">${mo(a.b.bru)}</td><td class="num" style="white-space:nowrap;color:var(--red)">${a.b.dev?brl(a.b.dev):'<span class="muted">–</span>'}</td><td class="num" style="font-weight:600;white-space:nowrap">${brl(a.bliq)}</td>${cond(a,0)}${orgTd(a.b)}</tr>`).join('')}
+    </tbody><tfoot style="white-space:nowrap"><tr><td colspan="4">Total (${fn(LB.length)} clientes)</td><td class="num">${fn(sm(LB,a=>a.b.nn.size))}</td><td class="num">${brl(sm(LB,a=>a.b.bru))}</td><td class="num">${brl(sm(LB,a=>a.b.dev))}</td><td class="num">${brl(sm(LB,a=>a.bliq))}</td><td colspan="${ESC?2:1}"></td></tr></tfoot></table>`
+    :`<div class="empty-st">Nenhuma nota de bonificação ${R.periodo==='corte'?`desde ${esc(CORTE)}`:'no período'} com esses filtros.</div>`;
+  const ufs=[...new Set(VD.clientes.map(c=>c.uf).filter(Boolean))].sort(), nome=R.aba==='mun'?'Municípios':'Escolas';
+  const pend=LV.filter(a=>a.falta>0);
   $('#content').innerHTML=`
-  <div class="kpis">
-    <div class="kpi"><div class="lbl">Venda faturada</div><div class="val">${brlK(sm('v'))}</div><div class="meta">${fn(r.filter(x=>x.v).length)} clientes</div></div>
-    <div class="kpi"><div class="lbl">Entrega futura enviada</div><div class="val">${brlK(sm('e'))}</div><div class="meta">remessas de vendas já faturadas</div></div>
-    <div class="kpi"><div class="lbl">Bonificação</div><div class="val">${brlK(sm('b'))}</div><div class="meta">${fn(r.filter(x=>x.b).length)} clientes</div></div>
-    <div class="kpi"><div class="lbl">Simples remessa / outras</div><div class="val">${brlK(sm('o'))}</div><div class="meta">${fn(r.filter(x=>x.o).length)} clientes</div></div>
-  </div>
-  <div class="card" style="margin-top:16px"><div class="hd">
+  <div class="card" style="padding:14px 18px"><div class="chips" style="gap:12px">
+    <div class="seg" role="group" aria-label="Tipo de cliente"><button type="button" data-vda="mun" class="${R.aba==='mun'?'on':''}">Municípios (${fn(nMun)})</button><button type="button" data-vda="esc" class="${R.aba==='esc'?'on':''}">Escolas (${fn(todos.length-nMun)})</button></div>
     <div class="seg" role="group" aria-label="Período"><button type="button" data-vdp="corte" class="${R.periodo==='corte'?'on':''}">Desde ${esc(CORTE)}</button><button type="button" data-vdp="tudo" class="${R.periodo==='tudo'?'on':''}">Todo o período (${esc(VD.periodo[0])} a ${esc(VD.periodo[1])})</button></div>
-    <div class="chips">${[['todos','Todos'],['prop','Com proposta'],['semprop','Sem proposta']].map(([k,t])=>`<button type="button" class="chip ${R.filtro===k?'on':''}" data-vdf="${k}">${t}</button>`).join('')}
-      <button type="button" class="chip ${R.semNota?'on':''}" id="vdSem" title="Mostra também os clientes das propostas que ainda não tiveram nota no período">Clientes das propostas sem nota</button></div>
     <select class="sel" id="vdUf" aria-label="UF">${opts(ufs,S.uf,'Todas as UFs')}</select>
     <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="vdBusca" placeholder="Buscar cliente ou município" value="${esc(R.busca)}" aria-label="Buscar cliente"></div>
-    <div class="spacer"></div><span class="sub">${fn(r.length)} linhas${r.find(a=>a.pf)?' (pessoas físicas somadas numa linha)':''}</span>
-    <button class="btn sm no-print" id="vdXl" type="button">Exportar Excel</button>
-  </div><div class="tbl-scroll">${r.length?`<table><thead><tr>${COLS.map(([k,t,n])=>`<th class="${n?'num':''} ${R.sort.k===k?'sorted':''}" data-vk="${k}">${t}${R.sort.k===k?`<span class="ar">${R.sort.d>0?'▲':'▼'}</span>`:''}</th>`).join('')}</tr></thead><tbody>
-  ${r.map(a=>`<tr ${a.p&&a.p.u?`class="click" data-prop="${a.pi}"`:''}><td class="itn" style="min-width:220px" title="${esc((a.dest||[]).join(' · '))}">${esc(a.n)}${(a.dest||[]).length>1?` <span class="muted" style="font-size:11px">(${a.dest.length} órgãos)</span>`:''}</td><td>${esc(a.cid)}</td><td>${esc(a.uf)}</td>
-    ${VCOL.map(([k])=>`<td class="num" style="white-space:nowrap">${a[k]?brl(a[k]):'<span class="muted">–</span>'}</td>`).join('')}<td class="num" style="font-weight:600;white-space:nowrap">${brl(a.tot)}</td>
-    <td class="num">${a.notas||'<span class="muted">–</span>'}</td><td style="font-size:12px;white-space:nowrap">${dBR(a.ult)}</td>
-    <td style="font-size:12px;white-space:nowrap">${a.p?`${tb(a.p.t)} <span class="muted">${a.p.v?brl(a.p.v):''}</span>`:'<span class="muted">sem proposta</span>'}</td>
-    <td style="font-size:12px">${a.p&&a.p.cond?esc(a.p.cond):'<span class="muted">–</span>'}</td></tr>`).join('')}
-  </tbody><tfoot><tr><td colspan="3">Total (${fn(r.length)} linhas)</td>${VCOL.map(([k])=>`<td class="num">${brl(sm(k))}</td>`).join('')}<td class="num">${brl(sm('tot'))}</td><td class="num">${fn(sm('notas'))}</td><td colspan="3"></td></tr></tfoot></table>`
-  :`<div class="empty-st">Nenhuma nota ${R.periodo==='corte'?`desde ${esc(CORTE)}`:'no período'} com esses filtros.${R.periodo==='corte'?' Use "Todo o período" para ver o histórico.':''}</div>`}</div></div>
-  <div class="help" style="margin-top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h0"/></svg><div>Fonte: <b>Relatório de faturamento</b> (valor total das notas), agrupado por cliente + município + UF de destino. <b>Venda</b> = notas de venda, venda para entrega futura (faturamento) e definição de preço, menos devoluções. <b>Entrega futura</b> = remessas físicas de vendas já faturadas. <b>Bonificação</b> e <b>Simples remessa / outras saídas</b> (simples remessa, consignação, saída com terceiros) já descontam retornos. <b>Pessoas físicas</b> (CPF, sem proposta) aparecem somadas numa linha só. ${exclVendas().map(t=>'<b>'+esc(t)+'</b> ').join('')}A <b>condição de pagamento</b> vem da proposta do cliente no CRM. Clique num cliente com proposta para ver os itens.</div></div>`;
+    <div class="spacer"></div><button class="btn sm no-print" id="vdXl" type="button">Exportar Excel</button></div></div>
+  <div class="kpis" style="margin-top:16px">
+    <div class="kpi"><div class="lbl">Venda faturada (líquida) · ${nome}</div><div class="val">${brlK(sm(LV,a=>a.vliq))}</div><div class="meta">${fn(LV.length)} clientes · devoluções ${brlK(sm(LV,a=>a.v.dev))}</div></div>
+    <div class="kpi"><div class="lbl">Bonificação · ${nome}</div><div class="val">${brlK(sm(LB,a=>a.bliq))}</div><div class="meta">${fn(LB.length)} clientes</div></div>
+    <div class="kpi"><div class="lbl">Propostas dos clientes faturados</div><div class="val">${brlK(sm(LV,a=>a.prop))}</div><div class="meta">valor no CRM (venda + aditivo) · faturado no ciclo ${brlK(sm(LV,a=>a.prop?a.fatCiclo:0))}</div></div>
+    <div class="kpi"><div class="lbl">Falta faturar</div><div class="val" style="color:#9a6a09">${brlK(sm(pend,a=>a.falta))}</div><div class="meta">${fn(pend.length)} clientes com saldo da proposta a faturar</div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><div class="hd"><h3>Venda faturada — ${nome}</h3><span class="sub">${R.periodo==='corte'?'desde '+esc(CORTE):'todo o período'} · clique num cliente com proposta para ver os itens</span></div><div class="tbl-scroll">${tabV}</div></div>
+  <div class="card" style="margin-top:16px"><div class="hd"><h3>Bonificação — ${nome}</h3><span class="sub">${R.periodo==='corte'?'desde '+esc(CORTE):'todo o período'}</span></div><div class="tbl-scroll">${tabB}</div></div>
+  <div class="help" style="margin-top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h0"/></svg><div><b>Como é calculado:</b> fonte <b>Relatório de faturamento</b> (valor total das notas), só o que foi <b>faturado de fato</b> — propostas e previsões ficam nas abas Propostas do Comercial e Estimativa de faturamento. <b>Venda faturada</b> = notas de venda, venda para entrega futura (faturamento) e definição de preço; <b>Devoluções</b> = notas de devolução/retorno (negativas); <b>Faturado líquido</b> = faturado + devoluções. <b>Bonificação</b> fica numa tabela própria (retornos de bonificação descontados). Entregas futuras (remessa física de venda já faturada), simples remessa e consignação não entram (não são faturamento). <b>Municípios</b> = prefeituras, secretarias (inclusive SME/SEMED) e demais órgãos municipais, ou cliente com proposta de categoria Município — sem proposta ligada pelo nome, usa a proposta de Município da mesma cidade e UF; <b>Escolas</b> = os demais clientes (escolas, colégios, editoras e distribuidores). <b>Data do faturamento</b> = datas de emissão das notas do cliente (as 4 primeiras); as tabelas vêm classificadas pela <b>data do primeiro faturamento</b> e, no mesmo dia, pelo <b>município</b> (clique no título de uma coluna para mudar a ordem). <b>Proposta 26/27</b> = valor no CRM das propostas de venda do cliente (venda + aditivo; sem bonificação, consignação e versões substituídas). <b>Falta faturar</b> = proposta − venda faturada no ciclo (desde ${esc(CORTE)}, mesmo com "Todo o período" selecionado); <b>Situação</b>: Faturado (100% da proposta), Faturado acima da proposta (mais de 5% acima), Falta faturar, Nada faturado no ciclo, Proposta sem valor no CRM ou Sem proposta. <b>Condição de pagamento</b> vem da proposta do cliente no CRM; <b>notas de serviço</b> (NFS-e, que não estão no Relatório de faturamento) são lançadas à mão no arquivo <b>estoque\\Notas de serviço.xlsx</b>, com o prazo de recebimento e o vencimento. <b>Origem dos itens</b> (aba Escolas) = empresa que emitiu as notas, pelo CNPJ do remetente no Relatório de faturamento: IAB, Verbum ou Serena (com o valor de cada uma, quando o cliente comprou de mais de uma). <b>Trocas de mercadoria</b> (venda e devolução do mesmo cliente com o mesmo valor, diferença de até 1% ou R$ 10) não são venda nova e ficam fora${trocas.length?': '+trocas.map(t=>esc(t.cli+'/'+t.uf)+' (NF '+t.nfs.map(esc).join(', ')+' · '+brl(t.v)+')').join('; '):''}. <b>Fora desta aba:</b> vendas para pessoas físicas (CPF — ${brl(fora.pf.v)} em venda e ${brl(fora.pf.b)} em bonificação no período) e do IAB para a Verbum (${brl(fora.vb.v)} em venda e ${brl(fora.vb.b)} em bonificação no período). ${exclVendas().map(t=>esc(t)+' ').join('')}</div></div>`;
   $('#vdBusca').oninput=e=>{R.busca=e.target.value; const pos=e.target.selectionStart; vVendas(); const n=$('#vdBusca'); n.focus(); n.setSelectionRange(pos,pos);};
   document.querySelectorAll('[data-vdp]').forEach(b=>b.onclick=()=>{R.periodo=b.dataset.vdp;vVendas();});
-  document.querySelectorAll('[data-vdf]').forEach(b=>b.onclick=()=>{R.filtro=b.dataset.vdf;vVendas();});
-  $('#vdSem').onclick=()=>{R.semNota=!R.semNota;vVendas();};
+  document.querySelectorAll('[data-vda]').forEach(b=>b.onclick=()=>{R.aba=b.dataset.vda;vVendas();});
   $('#vdUf').onchange=e=>{S.uf=e.target.value;vVendas();};
-  document.querySelectorAll('th[data-vk]').forEach(h=>h.onclick=()=>{const k=h.dataset.vk; if(['prop','cond'].includes(k)) return; R.sort={k,d:R.sort.k===k?-R.sort.d:(['cli','cid','uf'].includes(k)?1:-1)}; vVendas();});
+  document.querySelectorAll('th[data-vk]').forEach(h=>h.onclick=()=>{const k=h.dataset.vk; R.sort={k,d:R.sort.k===k?-R.sort.d:(['cli','cid','uf'].includes(k)?1:-1)}; vVendas();});
   document.querySelectorAll('[data-prop]').forEach(e=>e.onclick=()=>modalProp(+e.dataset.prop));
   $('#vdXl').onclick=()=>{
-    const cols=[{h:'Cliente',w:40,f:'text'},{h:'Destinatários das notas',w:44,f:'text',quebra:1},{h:'Município',w:22,f:'text'},{h:'UF',w:6,f:'text',centro:1},...VCOL.map(([,t])=>({h:t,w:15,f:'money'})),{h:'Total',w:16,f:'money'},
-      {h:'Notas',w:8,f:'int'},{h:'Última nota',w:12,f:'text',centro:1},{h:'Temperatura',w:12,f:'text'},{h:'Valor proposta 26/27',w:16,f:'money'},{h:'Condição de pagamento',w:36,f:'text'}];
-    const TC={Fechada:'1F9D68',Quente:'C64A35',Morna:'D3881F',Fria:'3461BB'};
-    XL.baixar('Resumo de vendas',[{nome:'Resumo de vendas',titulo:'Resumo de vendas por cliente — faturado, bonificação e outras saídas',
-      contexto:[`Gerado em ${D.gerado} · fonte: Relatório de faturamento (${VD.periodo[0]} a ${VD.periodo[1]})`,
-        `Período: ${R.periodo==='corte'?`desde ${CORTE}`:'todo o relatório'} · ${({todos:'todos os clientes',prop:'só clientes com proposta',semprop:'só clientes sem proposta'})[R.filtro]}`+(R.semNota?' · inclui clientes das propostas sem nota':'')+(S.uf?` · UF: ${S.uf}`:'')+(R.busca?` · busca: "${R.busca}"`:'')],
-      cols, congelaCol:1,
-      linhas:r.map((a,k)=>{ const st=[]; st[8]={b:1}; if(a.p) st[11]={b:1,c:TC[a.p.t]}; if(k%2) cols.forEach((_,i)=>st[i]=Object.assign({bg:'F7F8FB'},st[i]||{}));
-        return {v:[a.n,(a.dest||[]).join(' · '),a.cid,a.uf,...VCOL.map(([c])=>a[c]||null),a.tot,a.notas||null,dBR(a.ult),a.p?a.p.t:'sem proposta',a.p&&a.p.v||null,a.p?a.p.cond:''],st}; }),
-      total:['Total ('+fn(r.length)+' linhas)','','','',...VCOL.map(([c])=>sm(c)),sm('tot'),sm('notas'),'','',r.reduce((s,a)=>s+(a.p&&a.p.v||0),0),''],
-      legenda:[[null,'Venda = notas de venda + venda para entrega futura (faturamento) + definição de preço − devoluções.'],[null,'Entrega futura = remessas físicas de vendas já faturadas. Bonificação e Simples remessa / outras saídas já descontam retornos.'],[null,'Condição de pagamento e temperatura: proposta do cliente no CRM de Vendas.'],[null,'Pessoas físicas (CPF, sem proposta no CRM) estão somadas numa linha só: Pessoas físicas (n clientes).'],...exclVendas().map(t=>['FFF2CC',t])]}]);};
+    const ctx=a=>[`Gerado em ${D.gerado} · fonte: Relatório de faturamento (${VD.periodo[0]} a ${VD.periodo[1]}) · ${a}`,
+      `Período: ${R.periodo==='corte'?`desde ${CORTE}`:'todo o relatório'}`+(S.uf?` · UF: ${S.uf}`:'')+(R.busca?` · busca: "${R.busca}"`:'')+' · sem pessoas físicas e sem vendas do IAB para a Verbum'];
+    const dts=t=>[...t.dts].sort((a,b)=>tsBR(a)-tsBR(b)).join(', ');
+    const all=col=>todos.filter(a=>a[col].nn.size).map(a=>Object.assign(a,{[col+'liq']:a[col].bru+a[col].dev})).sort((x,y)=>(x[col].pri-y[col].pri)||String(x.cid).localeCompare(y.cid,'pt-BR')||String(x.n).localeCompare(y.n,'pt-BR'));
+    const SX={ok:'1F7A4F',acima:'2B56A8',parcial:'9A6A09',nada:'B23C28',sem:'6E6E73',semv:'6E6E73'};
+    const shV=(nm,L,og)=>({nome:'Venda - '+nm,titulo:'Venda faturada — '+nm,contexto:ctx(nm),congelaCol:1,
+      cols:[{h:'Cliente',w:38,f:'text'},{h:'Município',w:22,f:'text'},{h:'UF',w:6,f:'text',centro:1},{h:'Data do faturamento',w:30,f:'text',quebra:1},{h:'Notas',w:8,f:'int'},{h:'Faturado',w:16,f:'money'},{h:'Devoluções',w:15,f:'money'},{h:'Faturado líquido',w:16,f:'money'},{h:'Proposta 26/27',w:16,f:'money'},{h:'Falta faturar',w:16,f:'money'},{h:'Situação',w:22,f:'text'},{h:'Condição de pagamento',w:36,f:'text'},...(og?[{h:'Origem dos itens',w:26,f:'text'}]:[])],
+      linhas:L.map(a=>({v:[a.n,a.cid,a.uf,dts(a.v),a.v.nn.size,a.v.bru||null,a.v.dev||null,a.vliq,a.prop||null,a.falta||null,SIT[a.sit][0],[a.p?a.p.cond:'',...svcTxt(a)].filter(Boolean).join(' | '),...(og?[orgTx(a.v)]:[])],st:[null,null,null,null,null,null,{c:'B23C28'},{b:1},null,{b:1,c:'9A6A09'},{b:1,c:SX[a.sit]}]})),
+      total:['Total ('+fn(L.length)+' clientes)','','','',sm(L,a=>a.v.nn.size),sm(L,a=>a.v.bru),sm(L,a=>a.v.dev),sm(L,a=>a.vliq),sm(L,a=>a.prop),sm(L,a=>a.falta),'','',...(og?['']:[])],
+      legenda:[[null,'Faturado líquido = notas de venda (inclui venda para entrega futura e definição de preço) + devoluções. Falta faturar = proposta 26/27 (venda + aditivo no CRM) − venda faturada desde '+CORTE+'.'],...exclVendas().map(t=>['FFF2CC',t])]});
+    const shB=(nm,L,og)=>({nome:'Bonificação - '+nm,titulo:'Bonificação — '+nm,contexto:ctx(nm),congelaCol:1,
+      cols:[{h:'Cliente',w:38,f:'text'},{h:'Município',w:22,f:'text'},{h:'UF',w:6,f:'text',centro:1},{h:'Data do faturamento',w:30,f:'text',quebra:1},{h:'Notas',w:8,f:'int'},{h:'Bonificado',w:16,f:'money'},{h:'Retornos',w:15,f:'money'},{h:'Bonificado líquido',w:16,f:'money'},{h:'Condição de pagamento',w:36,f:'text'},...(og?[{h:'Origem dos itens',w:26,f:'text'}]:[])],
+      linhas:L.map(a=>({v:[a.n,a.cid,a.uf,dts(a.b),a.b.nn.size,a.b.bru||null,a.b.dev||null,a.bliq,a.p?a.p.cond:'',...(og?[orgTx(a.b)]:[])],st:[null,null,null,null,null,null,{c:'B23C28'},{b:1}]})),
+      total:['Total ('+fn(L.length)+' clientes)','','','',sm(L,a=>a.b.nn.size),sm(L,a=>a.b.bru),sm(L,a=>a.b.dev),sm(L,a=>a.bliq),'',...(og?['']:[])]});
+    const V=all('v'), B=all('b');
+    XL.baixar('Resumo de vendas',[shV('Municípios',V.filter(ehMun)),shV('Escolas',V.filter(a=>!ehMun(a)),1),shB('Municípios',B.filter(ehMun)),shB('Escolas',B.filter(a=>!ehMun(a)),1)]);};
 }
 
 /* ---------- Falta x Análise de Estoque ---------- */

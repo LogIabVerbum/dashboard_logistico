@@ -76,6 +76,11 @@
   .alerta{margin-top:.25rem;font-size:.8125rem;color:#7A4B00;background:#FFF8E1;border-left:3px solid #B58100;padding:.15rem .4rem}
   td.mud{background:#EAF3EC;font-weight:bold}
   .acao{font-size:.8125rem;margin:.1rem 0;padding-left:.9rem;text-indent:-.9rem}
+  tr.r-hist>td{background:#F6F8FC;padding:.5rem .75rem 1rem}
+  table.mini{width:auto;font-size:.8rem;border-collapse:collapse}
+  table.mini th{background:#E8EDF6!important;color:#0B2E6B!important;position:static!important;font-weight:600;padding:.3rem .6rem}
+  table.mini td{padding:.25rem .6rem;border-bottom:1px solid #E3E7EF}
+  table.mini tr.neg-l td{background:#FCEBE7}
   #rtab td:last-child{min-width:360px}
   #rtab thead th{white-space:normal;vertical-align:bottom;min-width:90px}
   #rtab thead th:nth-child(2){min-width:220px}
@@ -371,7 +376,8 @@
 
 <section id="painel-corr" data-view="corr" hidden>
     <h2>Correções — Consignação IAB → Verbum</h2>
-    <p class="sub">Regra: itens do IAB enviados em consignação têm que terminar com <b>saldo zero na Verbum</b>. Negativo = a Verbum mandou ao cliente sem dar entrada no que recebeu do IAB. Positivo = sobrou na Verbum. Ajustes de estoque contam como movimento normal.</p>
+    <p class="sub">Regra: itens do IAB enviados em consignação têm que terminar com <b>saldo zero na Verbum</b>. Negativo = a Verbum mandou ao cliente sem dar entrada no que recebeu do IAB. Positivo = sobrou na Verbum. Ajustes de estoque contam como movimento normal.
+    <br><b>Notas que geraram a divergência:</b> no saldo negativo, as notas de saída da Verbum que deixaram o saldo abaixo de zero (data, NF, cliente e quantidade sem entrada); na sobra, as entradas mais recentes que não tiveram saída. Clique no item para ver todo o histórico dele na Verbum, com o saldo depois de cada nota.</p>
     <fieldset class="filtros">
       <legend>Filtros</legend>
       <div class="campo"><label for="r-tipo">Tipo de correção</label><select id="r-tipo">
@@ -393,6 +399,8 @@
           <th scope="col" class="num"><button data-k="entrada_vb">Entradas na Verbum <span aria-hidden="true"></span></button></th>
           <th scope="col" class="num"><button data-k="saida_vb">Saídas da Verbum <span aria-hidden="true"></span></button></th>
           <th scope="col" class="num"><button data-k="saldo_vb">Saldo na Verbum <span aria-hidden="true"></span></button></th>
+          <th scope="col"><button data-k="ult">Último movimento <span aria-hidden="true"></span></button></th>
+          <th scope="col">Notas que geraram a divergência</th>
           <th scope="col">O que fazer</th>
         </tr></thead>
         <tbody></tbody>
@@ -749,13 +757,18 @@ const NC_OK = r => APP.nc || !r.nc || r.emp === 'Coala';   // itens não comerci
   const $=s=>document.querySelector(s), R=DADOS.correcoes||[];
   const fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}), f=n=>fmt.format(n);
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  let ord={k:'desc',dir:1}, vis=[];
+  let ord={k:'desc',dir:1}, vis=[]; const ABERTOS=new Set();
+  const dtn=s=>{const m=/(\d+)\/(\d+)\/(\d+)/.exec(s||'');return m?+(m[3]+m[2]+m[1]):0;};
   function filtrar(){
     const tp=$('#r-tipo').value,b=$('#r-busca').value.trim().toLowerCase();
     vis=R.filter(r=>(!tp||r.acoes.some(a=>a.includes(tp)))&&(!b||String(r.cod).includes(b)||r.desc.toLowerCase().includes(b)));
-    const k=ord.k,d=ord.dir; vis.sort((a,c)=>(typeof a[k]==='number'?a[k]-c[k]:String(a[k]).localeCompare(String(c[k]),'pt-BR'))*d||String(a.desc).localeCompare(String(c.desc),'pt-BR')||a.cod-c.cod);
+    const k=ord.k,d=ord.dir; vis.sort((a,c)=>(k==='ult'?dtn(a.ult)-dtn(c.ult):typeof a[k]==='number'?a[k]-c[k]:String(a[k]).localeCompare(String(c[k]),'pt-BR'))*d||String(a.desc).localeCompare(String(c.desc),'pt-BR')||a.cod-c.cod);
     const n=(v,cls='')=>`<td class="num${v<0?' neg':''}${cls}">${f(v)}</td>`;
-    $('#rtab tbody').innerHTML=vis.map(r=>`<tr><td class="num">${r.cod}</td><td>${esc(r.desc)}</td>${n(r.entrada_vb)}${n(r.saida_vb)}${n(r.saldo_vb)}<td>${r.acoes.map(a=>`<div class="acao">• ${esc(a)}</div>`).join('')}</td></tr>`).join('')||'<tr><td colspan="6">Nenhuma correção pendente com esses filtros.</td></tr>';
+    // (18/12/2026) notas que geraram a divergência + histórico do item na Verbum (clique na linha)
+    const nota=x=>`<div class="acao">${x.tipo==='S'?'<b style="color:#B23C28">Saída</b>':'<b style="color:#1F7A4F">Entrada</b>'} NF <b>${esc(x.nf)}</b> · ${esc(x.dt)} · ${esc(x.parc)} · ${f(x.falta)}${x.falta!==x.qtd?' de '+f(x.qtd):''} un.</div>`;
+    const hist=r=>`<tr class="r-hist"><td></td><td colspan="8"><table class="mini"><thead><tr><th>Data</th><th>Mov.</th><th>NF</th><th>Natureza</th><th>Parceiro</th><th class="num">Qtd</th><th class="num">Saldo depois</th></tr></thead><tbody>${(r.movs||[]).map(m=>`<tr${m[6]<0?' class="neg-l"':''}><td>${esc(m[0])}</td><td>${m[1]==='E'?'Entrada':'Saída'}</td><td>${esc(m[2])}</td><td>${esc(m[3])}</td><td>${esc(m[4])}</td><td class="num">${m[1]==='E'?'+':'−'}${f(m[5])}</td><td class="num${m[6]<0?' neg':''}">${f(m[6])}</td></tr>`).join('')}</tbody></table></td></tr>`;
+    $('#rtab tbody').innerHTML=vis.map(r=>`<tr class="r-lin" data-cod="${r.cod}" style="cursor:pointer" title="Clique para ver o histórico do item na Verbum"><td class="num">${ABERTOS.has(r.cod)?'▾':'▸'} ${r.cod}</td><td>${esc(r.desc)}</td>${n(r.entrada_vb)}${n(r.saida_vb)}${n(r.saldo_vb)}<td style="white-space:nowrap">${esc(r.ult||'')}</td><td style="min-width:300px">${(r.notas||[]).map(nota).join('')||'<span style="color:#888">–</span>'}</td><td>${r.acoes.map(a=>`<div class="acao">• ${esc(a)}</div>`).join('')}</td></tr>`+(ABERTOS.has(r.cod)?hist(r):'')).join('')||'<tr><td colspan="8">Nenhuma correção pendente com esses filtros.</td></tr>';
+    document.querySelectorAll('#rtab tr.r-lin').forEach(tr=>tr.addEventListener('click',()=>{ const c=+tr.dataset.cod; ABERTOS.has(c)?ABERTOS.delete(c):ABERTOS.add(c); filtrar(); }));
     $('#rk-itens').textContent=f(vis.length);
     $('#rk-neg').textContent=f(vis.reduce((s,r)=>s+(r.saldo_vb<0?-r.saldo_vb:0),0));
     $('#rk-sobra').textContent=f(vis.reduce((s,r)=>s+(r.saldo_vb>0?r.saldo_vb:0),0));
@@ -765,9 +778,13 @@ const NC_OK = r => APP.nc || !r.nc || r.emp === 'Coala';   // itens não comerci
   document.querySelectorAll('#rtab thead th button').forEach(bt=>bt.addEventListener('click',()=>{ord=ord.k===bt.dataset.k?{k:ord.k,dir:-ord.dir}:{k:bt.dataset.k,dir:['cod','desc','saldo_vb'].includes(bt.dataset.k)?1:-1};filtrar();}));
   $('#r-tipo').addEventListener('change',filtrar);
   let tm;$('#r-busca').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(filtrar,200)});
+  const notaTx=x=>`${x.tipo==='S'?'Saída':'Entrada'} NF ${x.nf} · ${x.dt} · ${x.parc} · ${f(x.falta)}${x.falta!==x.qtd?' de '+f(x.qtd):''} un.`;
   $('#r-csv').addEventListener('click',()=>XLSX_MINI.baixar('correcoes_consignacao',[{nome:'Correções',blocos:[{titulo:'CORREÇÕES — CONSIGNAÇÃO IAB → VERBUM',
-    cab:['Código','Descrição','Entradas na Verbum','Saídas da Verbum','Saldo na Verbum','O que fazer'],tipos:['c','s','n','n','n','s'],
-    linhas:vis.map(r=>[r.cod,r.desc,r.entrada_vb,r.saida_vb,r.saldo_vb,r.acoes.join(' | ')]),total:null}],larguras:[9,55,14,14,14,80]}]));
+    cab:['Código','Descrição','Entradas na Verbum','Saídas da Verbum','Saldo na Verbum','Último movimento','Notas que geraram a divergência','O que fazer'],tipos:['c','s','n','n','n','s','s','s'],
+    linhas:vis.map(r=>[r.cod,r.desc,r.entrada_vb,r.saida_vb,r.saldo_vb,r.ult||'',(r.notas||[]).map(notaTx).join(' | '),r.acoes.join(' | ')]),total:null}],larguras:[9,50,13,13,13,14,70,80]},
+    {nome:'Notas da divergência',blocos:[{titulo:'NOTAS QUE GERARAM A DIVERGÊNCIA — UMA LINHA POR NOTA',
+    cab:['Código','Descrição','Saldo na Verbum','Movimento','Data','NF','Natureza','Parceiro','Qtd da nota','Qtd que gerou a divergência'],tipos:['c','s','n','s','s','c','s','s','n','n'],
+    linhas:vis.flatMap(r=>(r.notas||[]).map(x=>[r.cod,r.desc,r.saldo_vb,x.tipo==='S'?'Saída':'Entrada',x.dt,x.nf,x.nat,x.parc,x.qtd,x.falta])),total:null}],larguras:[9,45,12,10,12,10,38,40,10,14]}]));
   filtrar();
 })();
 

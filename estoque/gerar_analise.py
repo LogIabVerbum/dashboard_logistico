@@ -281,8 +281,47 @@ def conciliacao_iab_verbum(df, cad):
             acoes.append(f"Verbum enviou {abs(saldo):,.0f} ao cliente sem dar entrada no que recebeu do IAB: lançar RECEBIMENTO na Verbum e SAÍDA no IAB de {abs(saldo):,.0f}")
         elif round(saldo) > 0:
             acoes.append(f"Sobra {saldo:,.0f} na Verbum: devolver ao IAB ou conferir (tem que zerar)")
-        out[cod] = {"entrada_vb": ent, "saida_vb": sai, "saldo_vb": saldo, "acoes": acoes}
+        rec = {"entrada_vb": ent, "saida_vb": sai, "saldo_vb": saldo, "acoes": acoes}
+        if acoes:
+            rec.update(_notas_divergencia(g, saldo))
+        out[cod] = rec
     return out
+
+
+def _notas_divergencia(g, saldo):
+    """(18/12/2026) Notas que geraram a divergência do item na Verbum, pela ordem das datas (entradas antes das saídas no mesmo dia):
+    - saldo NEGATIVO: as saídas que deixaram o saldo abaixo de zero (desde a última vez que ele esteve zerado ou positivo);
+    - saldo POSITIVO (sobra): as entradas mais recentes que não foram consumidas por saídas (a sobra está nelas).
+    Devolve também o histórico completo do item na Verbum (data, NF, natureza, parceiro, qtd e saldo depois)."""
+    import re
+    nf_txt = lambda v: "" if pd.isna(v) else re.sub(r"\.0$", "", str(v)).strip()
+    h = g.assign(eh_ent=g["tipo"].eq("ENTRADA"), ordem=~g["tipo"].eq("ENTRADA")).sort_values(["data", "ordem"], kind="mergesort")  # no mesmo dia: entradas primeiro
+    movs, bal, neg = [], 0.0, []
+    for r in h.itertuples(index=False):
+        q = float(r.qtd or 0)
+        e = bool(r.eh_ent)
+        antes = bal
+        bal += q if e else -q
+        dt = "" if pd.isna(r.data) else f"{r.data:%d/%m/%Y}"
+        m = [dt, "E" if e else "S", nf_txt(r.nf), str(r.natureza or "").strip(), str(r.parceiro or "").strip(), q, round(bal, 2)]
+        movs.append(m)
+        if bal >= -1e-9:
+            neg = []                       # saldo voltou a zero/positivo: o que faltou antes já foi coberto
+        elif not e:
+            neg.append(m + [round(min(q, -bal) if antes >= 0 else q, 2)])
+    culp = []
+    if round(saldo) < 0:
+        culp = [{"dt": m[0], "nf": m[2], "nat": m[3], "parc": m[4], "qtd": m[5], "falta": m[7], "tipo": "S"} for m in neg]
+    elif round(saldo) > 0:
+        resto = saldo
+        for m in reversed(movs):
+            if resto <= 1e-9:
+                break
+            if m[1] == "E":
+                usa = min(m[5], resto); resto -= usa
+                culp.append({"dt": m[0], "nf": m[2], "nat": m[3], "parc": m[4], "qtd": m[5], "falta": round(usa, 2), "tipo": "E"})
+        culp.reverse()
+    return {"notas": culp, "movs": movs[-200:], "ult": movs[-1][0] if movs else ""}
 
 
 def aplicar_coala(df, cad, avisar=False):

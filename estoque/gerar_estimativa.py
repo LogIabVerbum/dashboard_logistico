@@ -385,6 +385,21 @@ def carregar_estoque():
     if fora.any():
         print(f"  Uso/consumo da empresa fora do estoque: {df.loc[fora, 'codigo'].nunique()} códigos ({int(fora.sum())} movimentos)")
         df = df[~fora].copy()
+    # (16/12/2026) notas que só têm itens de BRINDE (grupo "Brinde..." do cadastro ou crachá/medalha/display pela descrição):
+    # ficam fora do Resumo de vendas. Chave = (empresa emitente, número da NF)
+    nfs_brinde = set()
+    try:
+        br = set(cad.loc[cad["Grupo"].fillna("").astype(str).str.startswith("Brinde"), "Codigo"].astype(int))
+        dsc = df.groupby("codigo")["descricao"].last().astype(str).str.upper()
+        br |= set(int(c) for c in dsc[dsc.str.contains(getattr(ga, "BRINDES_POR_DESCRICAO", r"CRACH[ÁA]|MEDALHA|DISPLAY"), regex=True)].index)
+        sx = df[df["tipo"].astype(str).str.upper().str.startswith("SA")]
+        emp = sx["empresa_nome"].astype(str).map(lambda e: "Verbum" if e.startswith("Verbum") else "IAB")
+        nfx = sx["nf"].map(_nf_txt)
+        so = sx.groupby([emp, nfx])["codigo"].apply(lambda cs: all(int(c) in br for c in cs))
+        nfs_brinde = {(e, n) for (e, n), v in so.items() if v and n}
+        print(f"  Notas só com itens de brinde: {len(nfs_brinde)} (ficam fora do Resumo de vendas)")
+    except Exception as ex:
+        print(f"  Aviso: notas de brinde não identificadas ({ex})")
     analise = analise_estoque(ga, df, cad)          # mesma avaliação da aba Estoque Geral (alertas, conciliação)
     emb, emb_compras, emb_per = saldo_embalagens(ga, df, cad)
     etq, etq_per = saldo_etiquetas(ga)
@@ -421,8 +436,9 @@ def carregar_estoque():
     vbm = df[df["empresa_nome"].astype(str).str.startswith("Verbum") & df["tipo"].astype(str).str.upper().str.startswith("SA")
              & ~df["parceiro"].fillna("").astype(str).str.upper().str.contains("ALFA E BETO|VERBUM EDUCA", regex=True)]
     mov_vb = vbm[["codigo", "data", "natureza", "parceiro", "cidade", "uf", "qtd"]].copy()
+    mov_vb["doc"] = vbm["cnpj"] if "cnpj" in vbm.columns else ""   # (04/12/2026) CPF/CNPJ do cliente da Verbum: PF numa coluna só
     ult_compra = iab[ent & iab["natureza"].str.upper().str.startswith("COMPRA")].groupby("codigo")["data"].max().to_dict()
-    return {"saldo": saldo, "consig": consig, "consig_info": consig_info, "desc": desc, "ult": ult, "emb": emb, "emb_compras": emb_compras, "emb_per": emb_per, "etq": etq, "etq_per": etq_per, "saldo_vb": saldo_vb,
+    return {"saldo": saldo, "consig": consig, "consig_info": consig_info, "desc": desc, "ult": ult, "emb": emb, "emb_compras": emb_compras, "emb_per": emb_per, "etq": etq, "etq_per": etq_per, "saldo_vb": saldo_vb, "nfs_brinde": nfs_brinde,
             "descartes_erp": descartes_erp, "mov": mov, "mov_vb": mov_vb, "ult_compra": ult_compra,
             "grupo": dict(zip(cad["Codigo"].astype(int), cad["Grupo"].fillna("").astype(str))),
             "programas": dict(zip(cad["Codigo"].astype(int), cad["Programas"].fillna("").astype(str))),
@@ -859,7 +875,11 @@ def movimento_pos_corte(props, itens, item_id, est, linhas=None):
                     if falta <= 0: break
                     if e[0] > r.data or e[1] <= 0: continue
                     q = min(falta, e[1]); e[1] -= q; falta -= q
-                    _col(str(r.parceiro or "").strip().title() + " (via Verbum)", cod, q)
+                    # (04/12/2026) pessoa física (CPF) não ganha coluna própria: soma tudo em "Clientes PF (via Verbum)"
+                    dv = getattr(r, "doc", "")
+                    dg = str(int(dv)) if isinstance(dv, (int, float)) and dv == dv else re.sub(r"\D", "", str(dv or ""))
+                    nome_c = "Clientes PF (via Verbum)" if 0 < len(dg) <= 11 else str(r.parceiro or "").strip().title() + " (via Verbum)"
+                    _col(nome_c, cod, q)
                     ii = item_id(cod, str(est["desc"].get(cod, "")), "")
                     if (vb, ii) not in na_prop:
                         alt = por_versao.get((vb, chave_versao(cod, est)))
@@ -969,6 +989,36 @@ def ordenar_por_programa(itens, est):
             m["po"], m["pn"] = po, pn
 
 
+ARQ_FORA_CRM = PASTA / "Propostas fora do CRM.xlsx"
+
+
+def carregar_fora_crm():
+    """(24/11/2026) Itens de propostas que só existem fora do Gerador (pptx/pdf), por ID da proposta no CRM.
+    Planilha 'Propostas fora do CRM.xlsx' (pasta estoque), aba Itens: ID proposta, Cliente, UF, Programa, Kit, Cód., Item, Qtd."""
+    if not ARQ_FORA_CRM.exists():
+        return {}
+    try:
+        import openpyxl, shutil, tempfile
+        tmp = Path(tempfile.gettempdir()) / "fora_crm_tmp.xlsx"
+        shutil.copyfile(ARQ_FORA_CRM, tmp)
+        ws = openpyxl.load_workbook(tmp, data_only=True)["Itens"]
+        out = {}
+        for r in ws.iter_rows(min_row=2, values_only=True):
+            if not r or not r[0] or r[5] is None or not isinstance(r[7], (int, float)):
+                continue
+            try:
+                cod = int(r[5])
+            except Exception:
+                continue
+            out.setdefault(str(r[0]).strip().upper(), []).append(
+                {"programa": str(r[3] or "").strip(), "kit": str(r[4] or "").strip(), "cod": cod,
+                 "nome": str(r[6] or "").strip(), "qtd": float(r[7])})
+        return out
+    except Exception as e:
+        print(f"  Aviso: não foi possível ler {ARQ_FORA_CRM.name} ({type(e).__name__}: {e})")
+        return {}
+
+
 def projetar_sem_itens(props, linhas, item_id, est):
     """Propostas SEM itens no Gerador (combinado em 22/10/2026): a demanda é projetada pelo que o IAB enviou a esse
     cliente no ciclo passado (12 meses antes do corte: venda, entrega futura, bonificação e simples remessa, menos
@@ -978,6 +1028,31 @@ def projetar_sem_itens(props, linhas, item_id, est):
     com_itens = {(chave_cidade(p.get("cid") or p["cli"]), p["uf"]) for p in props if p["u"]}
     cands = [i for i, p in enumerate(props) if not p["u"] and p["m"].startswith("Sem itens")
              and (chave_cidade(p.get("cid") or p["cli"]), p["uf"]) not in com_itens]
+    # (24/11/2026) proposta sem itens no Gerador mas com itens na planilha "Propostas fora do CRM": projeção por esses itens
+    fora = carregar_fora_crm()
+    if fora:
+        por_desc = {}
+        for c in est["saldo"].index:
+            por_desc.setdefault(chave_versao(c, est), []).append(int(c))
+        usados = set()
+        for pi in cands:
+            its = fora.get(str(props[pi]["id"]).upper())
+            if not its or pi in usados:
+                continue
+            acum = {}
+            for i in its:
+                cod = versao_sem_saldo(i["cod"], est, por_desc)
+                kit = i["kit"] if cod == i["cod"] else f"{i['kit']} · proposta com cód. {i['cod']} (versão antiga sem saldo)"
+                ii = item_id(cod, i["nome"], i["programa"])
+                acum[(ii, kit)] = acum.get((ii, kit), 0) + i["qtd"]
+            for (ii, kit), q in acum.items():
+                if q:
+                    linhas.append([pi, ii, q, kit])
+            props[pi].update(u=True, pj=True, m="", fora=ARQ_FORA_CRM.name, ni=sum(1 for l in linhas if l[0] == pi))
+            usados.add(pi)
+            print(f"  Projeção pela planilha {ARQ_FORA_CRM.name}: {props[pi]['cli']}/{props[pi]['uf']} - "
+                  f"{len(its)} itens, {int(sum(i['qtd'] for i in its)):,} un.".replace(",", "."))
+        cands = [i for i in cands if i not in usados]
     if mov is None or not cands:
         return
     corte = pd.Timestamp(CORTE)
@@ -1118,6 +1193,23 @@ NOTAS_IGNORAR_VENDAS = {
     ("19098", "AMARANTE"): "devolução de Amarante (15/10/2026) - a troca já foi enviada na NF 18711 de 23/06/2026",
     ("19099", "AMARANTE"): "devolução de Amarante (15/10/2026) - a troca já foi enviada na NF 18711 de 23/06/2026",
     ("19101", "AMARANTE"): "devolução de Amarante (15/10/2026) - a troca já foi enviada na NF 18711 de 23/06/2026",
+    ("19042", "SERENA"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19120", "SERENA"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19236", "SERENA"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19243", "SERENA"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19043", "NESIS"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19121", "NESIS"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19228", "NESIS"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19238", "NESIS"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19044", "ALERE"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19122", "ALERE"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19232", "ALERE"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("19248", "ALERE"): "notas emitidas só para comprovação de preço (16/12/2026) - não são venda",
+    ("598", "OKAMOTO"): "nota de teste (Douglas K. Okamoto, 12/11/2026) - não é venda",
+}
+# (16/12/2026) Clientes cujas notas NÃO são venda de material (todas as notas ficam fora do Resumo de vendas): trecho do nome
+CLIENTES_IGNORAR_VENDAS = {
+    "ECO PRIMOS": "venda de aparas (ECO PRIMOS SOLUCOES AMBIENTAIS) - não é venda de material",
 }
 # Clientes que recebem como "Simples remessa (outras)" mas é VENDA (combinado em 22/10/2026):
 # Pilar/AL - o material é doado e outra empresa paga por recibo (outro documento fiscal).
@@ -1127,7 +1219,22 @@ CLIENTES_SR_VENDA = [("CENTRO EDUCACIONAL CAMINHO", "RJ"), ("ELENA GUERRA", "RJ"
                      ("MONTE CARMELO", "MG"), ("SAFARI KIDS", "SP")]
 
 
-def resumo_vendas(props):
+ARQ_NOTAS_SERVICO = PASTA / "Notas de serviço.xlsx"   # (16/12/2026) NFS-e lançadas à mão (não estão no Relatório de faturamento)
+
+
+def _emitente(cnpj):
+    """(16/12/2026) Empresa que emitiu a nota (CNPJ_REMETENTE do Relatório de faturamento)."""
+    d = re.sub(r"\D", "", str(cnpj or ""))
+    if d.startswith("08458084"):
+        return "IAB"
+    if d.startswith("57638518"):
+        return "Verbum"
+    if d.startswith("39791674"):
+        return "Serena"
+    return ""
+
+
+def resumo_vendas(props, nfs_brinde=None):
     """Notas do Relatório de faturamento por cliente (destinatário + cidade + UF): venda faturada, entrega futura
     enviada, bonificação e simples remessa/outras saídas, com a condição de pagamento da proposta do cliente."""
     if not ARQ_FATURAMENTO.exists():
@@ -1154,7 +1261,10 @@ def resumo_vendas(props):
     clientes, idx, notas, excl = [], {}, [], []
     for r in f.itertuples():
         nome = str(r.CLIENTE_DESTINATARIO or "").strip()
-        ign = next((m for (nf, t), m in NOTAS_IGNORAR_VENDAS.items() if _nf_txt(r.NRO_NFE) == nf and t in norm(nome).upper()), None)
+        ign = next((m for (nf, t), m in NOTAS_IGNORAR_VENDAS.items() if _nf_txt(r.NRO_NFE) == nf and t in norm(nome).upper()), None) \
+            or next((m for t, m in CLIENTES_IGNORAR_VENDAS.items() if t in norm(nome).upper()), None) \
+            or ("nota só com itens de brinde - não entra no relatório"
+                if nfs_brinde and (_emitente(getattr(r, "CNPJ_REMETENTE", "")), _nf_txt(r.NRO_NFE)) in nfs_brinde else None)
         if ign:
             excl.append({"nf": _nf_txt(r.NRO_NFE), "cli": nome, "dt": "" if pd.isna(r.dt) else f"{r.dt:%d/%m/%Y}",
                          "v": round(float(r.valor), 2), "motivo": ign})
@@ -1182,12 +1292,49 @@ def resumo_vendas(props):
         # (23/11/2026) o relatório já traz devolução/retorno com valor NEGATIVO: o sinal vale sobre o valor absoluto
         # (antes, sinal × valor negativo virava positivo e a devolução SOMAVA na venda/bonificação)
         notas.append([idx[k], 0 if pd.isna(r.dt) else int(r.dt.timestamp()) + 43200, col, round(sinal * abs(float(r.valor)), 2),
-                      nfx, 1 if nfx in NOTAS_DO_CICLO else 0, 1 if ("DEVOLU" in r.op or "RETORNO" in r.op) else 0])
+                      nfx, 1 if nfx in NOTAS_DO_CICLO else 0, 1 if ("DEVOLU" in r.op or "RETORNO" in r.op) else 0,
+                      _emitente(getattr(r, "CNPJ_REMETENTE", ""))])
+    # (16/12/2026) notas de SERVIÇO (NFS-e) não vêm no Relatório de faturamento: lançadas à mão em "Notas de serviço.xlsx"
+    try:
+        nsv = 0
+        if ARQ_NOTAS_SERVICO.exists():
+            sv = pd.read_excel(ARQ_NOTAS_SERVICO, sheet_name="Notas de serviço")
+            for r in sv.itertuples(index=False):
+                r = dict(zip(sv.columns, r))
+                nf = str(r.get("NF") or "").strip()
+                dt = pd.to_datetime(r.get("Data de emissão"), dayfirst=True, errors="coerce")
+                if not nf or nf.lower() == "nan" or pd.isna(dt):
+                    continue
+                cid, uf = str(r.get("Município do cliente") or "").strip(), str(r.get("UF") or "").strip().upper()
+                k = ("MUN", chave_cidade(cid), uf)
+                if k not in idx:
+                    pi = casar(f"Prefeitura Municipal de {cid}", cid, uf)
+                    idx[k] = len(clientes)
+                    clientes.append({"n": f"Município de {cid.title()}", "cid": cid.title(), "uf": uf, "doc": "",
+                                     "pi": -1 if pi is None else pi, "dest": []})
+                c = clientes[idx[k]]
+                tom = str(r.get("Tomador (quem paga)") or "").strip()
+                if tom and tom not in c["dest"]:
+                    c["dest"].append(tom)
+                prazo = int(pd.to_numeric(r.get("Prazo de recebimento (dias)"), errors="coerce") or 0)
+                venc = dt + pd.Timedelta(days=prazo)
+                v = round(float(pd.to_numeric(r.get("Valor"), errors="coerce") or 0), 2)
+                c.setdefault("svc", []).append({"nf": "NFS-e " + nf, "dt": f"{dt:%d/%m/%Y}", "v": v, "prazo": prazo,
+                                                "venc": f"{venc:%d/%m/%Y}", "tom": tom})
+                notas.append([idx[k], int(dt.timestamp()) + 43200, "v", v, "NFS-e " + nf, 0, 0, "IAB"])
+                nsv += 1
+        if nsv:
+            print(f"  Resumo de vendas: {nsv} nota(s) de serviço lançadas à mão ({ARQ_NOTAS_SERVICO.name})")
+    except Exception as e:
+        print(f"  Aviso: não li as notas de serviço ({e})")
     per = [f"{f['dt'].min():%d/%m/%Y}", f"{f['dt'].max():%d/%m/%Y}"] if len(f) else ["", ""]
     print(f"  Resumo de vendas: {len(notas)} notas de {len(clientes)} clientes ({per[0]} a {per[1]}), "
           f"{sum(1 for c in clientes if c['pi'] >= 0)} ligados a uma proposta")
     if excl:
-        print(f"  Resumo de vendas: {len(excl)} notas fora por exceção ({', '.join(e['nf'] for e in excl)})")
+        nbr = sum(1 for e in excl if "brinde" in e["motivo"])
+        outras = [e["nf"] for e in excl if "brinde" not in e["motivo"]]
+        print(f"  Resumo de vendas: {len(excl)} notas fora por exceção" + (f" ({nbr} só de brinde)" if nbr else "")
+              + (f" - demais: {', '.join(outras)}" if outras else ""))
     return {"clientes": clientes, "notas": notas, "periodo": per, "excl": excl}
 
 
@@ -1373,14 +1520,24 @@ def main():
               f"{int(q):,} un. fora do saldo - {motivo}".replace(",", "."))
     est["dsc_por"] = descarte["por"]
     props, itens, linhas, pos = montar(regs, est)
-    vendas = resumo_vendas(props)
+    vendas = resumo_vendas(props, est.get("nfs_brinde"))
     sem_erp = [i["c"] for i in itens if not i["erp"]]
     if sem_erp:
         print(f"  Aviso: {len(sem_erp)} códigos das propostas não existem na movimentação: {sem_erp[:15]}")
     ins = carregar_insumos()
+    gerado = datetime.now().strftime("%d/%m/%Y %H:%M")
+    # (07/12/2026) histórico de alterações nas propostas: foto a cada atualização, comparada com a anterior
+    try:
+        sys.path.insert(0, str(PASTA))
+        import historico_propostas
+        alteracoes = historico_propostas.registrar(PASTA / "historico_propostas", props, itens, linhas, gerado)
+    except Exception as ex:
+        print(f"  Aviso: histórico de alterações nas propostas não atualizado ({ex})")
+        alteracoes = {"comps": [], "verif": gerado, "base": "", "erro": str(ex)}
     dados = {
         "versao": VERSAO_MODELO,
-        "gerado": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "gerado": gerado,
+        "alteracoes": alteracoes,
         "base_estoque": "" if pd.isna(est["data_base"]) else f"{est['data_base']:%d/%m/%Y}",
         "pcts": pcts_crm(),
         "descarte": {k: v for k, v in descarte.items() if k != "por"},
